@@ -231,7 +231,8 @@ def test_evidence_packer_trims_deterministically_and_records_budget_omissions() 
         ),
     ]
 
-    packed = EvidencePacker(max_tokens=180).pack(
+    # 230 是「3 源里保住 2 源」窗口的中点（实测窗口 [208, 252]，254 起 3 源全进即不再省略）
+    packed = EvidencePacker(max_tokens=230).pack(
         domain_name="高等数学",
         scope_hint="本科",
         language="zh",
@@ -240,7 +241,7 @@ def test_evidence_packer_trims_deterministically_and_records_budget_omissions() 
         requested_families=("wikipedia", "MIT", "Stanford", "Tsinghua"),
     )
 
-    assert packed.estimated_tokens <= 180
+    assert packed.estimated_tokens <= 230
     assert [source["source_id"] for source in packed.bundle["sources"]] == ["wiki-01", "mit-01"]
     assert packed.bundle["coverage"]["missing"] == [
         {"family": "Stanford", "reason": "omitted_for_budget"},
