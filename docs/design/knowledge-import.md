@@ -10,9 +10,9 @@
 
 > 本文档承接原 plans `2026-09-knowledge-import.md`、`2026-08-knowledge-dual-flow.md` 与
 > `2026-09-qt-schema-restructure.md` 的已确认裁决，作为**手动知识入口 + docs/knowledge
-> 标准答案目录**的唯一设计事实源。qt_* 表结构 DDL 见
-> [数据库专用表设计](../architecture/database-private-tables.md)，qed_* 共享表契约与状态机
-> 写主体见[数据库共享表设计](../architecture/database-shared-tables.md)，本文档只链接不复制。
+> 标准答案目录**的唯一设计事实源。qt_* 表结构 DDL 与 qed_* 共享表受托建表面见
+> [数据库设计](../architecture/database-design.md)（共享表形状正本归根仓 master，该文档镜像），
+> 本文档只链接不复制。
 
 ## 目的与边界
 
@@ -309,8 +309,7 @@ docs/knowledge/
 | --- | --- |
 | [探索管线设计](exploration-pipeline.md) | 自动轨（LLM）与手动轨共用同一状态机 |
 | [下载管线设计](download-pipeline.md) | 书籍 PDF 导入的下载执行语义（唯一事实源） |
-| [数据库共享表设计](../architecture/database-shared-tables.md) | 状态机写主体（领域 6 态 / 课程 5 态）、写权限例外（唯一事实源） |
-| [数据库专用表设计](../architecture/database-private-tables.md) | qt_knowledge/qt_books DDL 与 ID 规则（qed_domain/qed_course 见共享表设计） |
+| [数据库设计](../architecture/database-design.md) | 状态机写主体（领域 6 态 / 课程 5 态）、写权限例外（共享表形状正本归根仓 master，本文镜像）；qt_knowledge/qt_books DDL 与 ID 规则（本项目正本） |
 | [架构 API](../architecture/api.md) | domains/import、courses/knowledge、knowledge/confirm 端点定义 |
 | [探索管线设计](exploration-pipeline.md) 基线 | 标准答案数据为探索产出对照基准 |
 | [教程命名规范设计（已归档）](../history/baselines/2026-08-tutorial-naming.md) | 已并入本文档「教程命名规范」节（2026-09-07，ADR 0008） |

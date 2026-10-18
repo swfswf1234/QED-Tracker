@@ -13,7 +13,7 @@ D-1/D-3「完全屏蔽百炼、通路唯一」与 D-7「论文两条内联 promp
 关联 QED-073（探索链本地化）、QED-067（本地模型 + 编排）、QED-068（论文链路）
 关联设计：[论文发现设计](../design/paper-discovery.md)、[服务管理中心设计](../design/service-management.md)、
 [主线路径设计](../design/main-line-curriculum.md)、[探索链设计](../design/exploration-pipeline.md)、
-[共享表架构](../architecture/database-shared-tables.md)（`qed_llm_calls` 留痕面）、
+[数据库设计](../architecture/database-design.md)（`qed_llm_calls` 留痕面）、
 [模块映射](../architecture/code-map.md)
 关联 ADR：[ADR 0003 暂定设计落点](../history/adr/0003-pending-design-location.md)、
 [ADR 0009 关闭计划归档](../history/adr/0009-closed-plan-archival.md)

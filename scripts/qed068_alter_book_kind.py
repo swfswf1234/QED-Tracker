@@ -1,6 +1,6 @@
 """QED-068 A 步：给 qt_books 加 kind / course_id 两列（先备份后 ALTER，幂等）。
 
-红线顺序见 docs/architecture/database-private-tables.md「论文书本化列契约」节：
+红线顺序见 docs/architecture/database-design.md「私有表加列/改列红线顺序」节（7.2）：
 ① 备份 qt_books → ② ALTER 磁盘表 → ③ 才改 models.py → ④ ensure_schema 返回 (0, 0)。
 本脚本承担 ①②④（④ 为只读核验）；③ 是同批代码改动，不在脚本内。
 

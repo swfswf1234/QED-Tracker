@@ -136,7 +136,7 @@ QED-Tracker 通过 FastAPI 提供 HTTP 服务（默认端口 8901），前缀 `/
   }
   ```
 - **解释：** status 走 `queued → running → succeeded/failed` 状态机（qt_tasks 表承载，
-  见[数据库专用表设计](database-private-tables.md)）；`result` 载荷结构随任务类型
+  见[数据库设计](database-design.md)）；`result` 载荷结构随任务类型
   （见③④⑤各组取书/重探端点的任务 result 说明）。
 
 ## ② 领域与课程
@@ -185,7 +185,7 @@ QED-Tracker 通过 FastAPI 提供 HTTP 服务（默认端口 8901），前缀 `/
   ]
   ```
 - **解释：** 共享表只读契约（QED-Tracker 建表维护、其他项目只读），表设计见
-  [数据库共享表设计](database-shared-tables.md)；前端学习中心消费。
+  [数据库设计](database-design.md)；前端学习中心消费。
 
 ### `GET /api/v1/courses/{domain_id}`
 
@@ -390,7 +390,7 @@ QED-Tracker 通过 FastAPI 提供 HTTP 服务（默认端口 8901），前缀 `/
   {"course_id": "math_analysis", "name": "数学分析", "stage": "基础", "track": "分析学", "sort_order": 0, "…": "其余列见 qed_course"}
   ```
 - **解释：** `course_id` 显式指定用于与标准答案 JSON / 目录对齐的场景；格式规则同
-  共享表列约束（见[数据库共享表设计](database-shared-tables.md)）。
+  共享表列约束（见[数据库设计](database-design.md)）。
 
 ### `PATCH /api/v1/courses/{course_id}`
 
@@ -538,7 +538,7 @@ QED-Tracker 通过 FastAPI 提供 HTTP 服务（默认端口 8901），前缀 `/
     导入落盘与登记回写由其驱动）；
   - **状态不推进**：exploration_stage 属验收终态，由导入/apply-results 层管理，本端点不动；
   - knowledge_id 由服务端按 `kt-{课程缩写}-{set_no}` 规则生成（见
-    [数据库专用表设计](database-private-tables.md) qt_knowledge 节）。
+    [数据库设计](database-design.md) qt_knowledge 节）。
 
 ### `POST /api/v1/domains/{domain_id}/apply-results`
 
@@ -561,7 +561,7 @@ QED-Tracker 通过 FastAPI 提供 HTTP 服务（默认端口 8901），前缀 `/
   任务与 confirm 手动分支均只产出 JSON 文件，未经同步直接查询 qed_course 会得到 0 门
   （courses_kept=0 事故根因）。随后进入采纳：删除未选课程；设计见
   [REQ-067-B10/B12 探索阶段设计](../history/baselines/2026-08-31-req067-b10-b12-exploration-stage.md)，
-  状态机登记见[数据库共享表设计](database-shared-tables.md)状态机节。
+  状态机登记见[数据库设计](database-design.md)状态机节。
 
 ### `POST /api/v1/domains/{domain_id}/re-explore`
 
@@ -624,7 +624,7 @@ QED-Tracker 通过 FastAPI 提供 HTTP 服务（默认端口 8901），前缀 `/
 - **描述：** 教程列表（两态 draft/confirmed）。
 - **输入：** 查询参数 `course_id`（可选，按课程筛选）、`status`（可选，按状态筛选）。
 - **输出：** 200 `KnowledgeRow[]`（`row.to_dict()` 全列，列语义见
-  [数据库专用表设计](database-private-tables.md) qt_knowledge 节）。
+  [数据库设计](database-design.md) qt_knowledge 节）。
 - **范例：**
   ```json
   [{"knowledge_id": "kt-mathanalysis-1", "course_id": "math_analysis", "kind": "tutorial", "set_no": "1", "name": "教程1：…", "position": "beginner", "status": "draft", "textbook_ref": [], "exercise_ref": null, "parallel_ref": null, "confirmed_at": null}]
@@ -647,7 +647,7 @@ QED-Tracker 通过 FastAPI 提供 HTTP 服务（默认端口 8901），前缀 `/
   }
   ```
 - **解释：** 书籍响应契约（books[] 聚合规则、无 display_title/sha256 等列）见
-  [数据库专用表设计](database-private-tables.md)「书籍响应契约」节；教程级取书
+  [数据库设计](database-design.md)「qt_books 详细设计（5.2）」节；教程级取书
   （下条 fetch）与本端点共用 refs 聚合语义。
 
 ### `POST /api/v1/knowledge/{knowledge_id}/confirm`
@@ -785,7 +785,7 @@ QED-Tracker 通过 FastAPI 提供 HTTP 服务（默认端口 8901），前缀 `/
   ```
 - **解释：** 常规书行由采纳端点（③组）自动创建（decided/parallel）；本端点供人工补录
   （默认 candidate，如论文/博客快照、手动候选）；退役（retired + retire_reason）与补书
-  优先级（priority）属运营维护语义，见[数据库专用表设计](database-private-tables.md)
+  优先级（priority）属运营维护语义，见[数据库设计](database-design.md)
   qt_books 节。
 
 ### `GET /api/v1/books`
@@ -825,7 +825,7 @@ QED-Tracker 通过 FastAPI 提供 HTTP 服务（默认端口 8901），前缀 `/
   [{"source_id": "src_ab12cd34", "channel": "internet_archive", "ok": true, "note": "可用", "attempted_at": "2026-09-01T08:00:00"}]
   ```
 - **解释：** 成功渠道归因与渠道有效性评估的数据面（qt_sources 表，见
-  [数据库专用表设计](database-private-tables.md)）；CLI `mainline channels` 全量遍历聚合同一数据。
+  [数据库设计](database-design.md)）；CLI `mainline channels` 全量遍历聚合同一数据。
 
 ### `POST /api/v1/books/{book_id}/sources`
 
@@ -925,7 +925,7 @@ QED-Tracker 通过 FastAPI 提供 HTTP 服务（默认端口 8901），前缀 `/
   {"book_id": "mathanalysis-b01", "status": "downloading", "holding": "missing"}
   ```
 - **解释：** 五阶段编排在进入下载前内部调用；本端点供前端/人工推进状态机。
-  设计见[下载管线设计](../design/download-pipeline.md)、[数据库专用表设计](database-private-tables.md)状态机节。
+  设计见[下载管线设计](../design/download-pipeline.md)、[数据库设计](database-design.md)状态机节。
 
 ### `POST /api/v1/books/{book_id}/fail`
 
@@ -1113,7 +1113,7 @@ QED-Tracker 客户端（`src/qed_tracker/axiom.py`）只消费以下 3 个端点
 | 端口 | Axiom-Flow 默认 `8902`（根仓库 ADR 0002；保留 8000 兼容） |
 | 数据边界 | QED-Tracker 不导入 Axiom-Flow Python 包、不访问其 MySQL（`af_*` 表）、不写入其数据目录；交接只走 HTTP API |
 | dataset | Axiom-Flow 解析产物指向根仓库 `dataset/axiom-flow/parsed/`（Phase 3，ALN-003）；QED-Tracker 交付 PDF（`axiom push`）见[下载管线设计](../design/download-pipeline.md) |
-| qed 库 | 共享实例、表命名空间隔离（`qt_*` / `af_*` / 共享 `qed_*`），见[数据库专用表设计](database-private-tables.md)（全库表族总览） |
+| qed 库 | 共享实例、表命名空间隔离（`qt_*` / `af_*` / 共享 `qed_*`），见[数据库设计](database-design.md)（命名空间与访问拓扑，4.1） |
 | 前端入口 | 8903 前端只连 8900 网关（ADR 0007），浏览器不直连 8902 |
 
 ### 传输记录（客户端行为事实）

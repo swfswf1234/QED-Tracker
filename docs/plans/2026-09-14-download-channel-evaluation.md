@@ -28,7 +28,7 @@
 
 - **表**：`qt_sources`（表 3，私有）——一行一次渠道尝试，字段 `channel` / `provider_id` /
   `page_url` / `download_url` / `file_keywords` / `ok` / `note`；DDL 注释即
-  「用于归因成功来源与评估渠道有效性」（[数据库专用表设计](../architecture/database-private-tables.md)）。
+  「用于归因成功来源与评估渠道有效性」（[数据库设计](../architecture/database-design.md)）。
 - **写入点**：取书链路的自动尝试与人工导入（`channel=local_import`），见
   `src/qed_tracker/application/book_fetch.py`、`src/qed_tracker/api/main.py`。
 - **读取点**：CLI `mainline channels`（按 qt_books 聚合本表）。

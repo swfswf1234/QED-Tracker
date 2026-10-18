@@ -1247,7 +1247,8 @@ def _mainline_impl(args, repo: KnowledgeRepository, settings: Settings) -> int:
                     "name": item.name,
                     "status": item.status,
                     "books": [
-                        {"book_id": book.book_id, "title": book.title, "part": book.part, "status": book.status}
+                        {"book_id": book.book_id, "title": book.title, "part": book.part,
+                         "status": book.status, "download_state": book.download_state}
                         for book in repo.list_books(item.knowledge_id)
                     ],
                 }
@@ -1258,7 +1259,7 @@ def _mainline_impl(args, repo: KnowledgeRepository, settings: Settings) -> int:
             for item in items:
                 books = repo.list_books(item.knowledge_id)
                 summary = "、".join(
-                    f"{book.title}[{book.status}/{book.holding}]" for book in books
+                    f"{book.title}[{book.status}/{book.download_state}/{book.holding}]" for book in books
                 ) or "-"
                 print(f"{item.knowledge_id} [{item.status}] {item.name}（{item.kind} 套{item.set_no}）")
                 print(f"    书籍: {summary}")

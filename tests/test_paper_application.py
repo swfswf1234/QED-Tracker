@@ -360,7 +360,7 @@ def test_plan_coverage_counts_fetched_and_kept(tmp_path):
 
     report = service.recommend(_profile(), limit=4, top=4)
 
-    assert report["schema_version"] == 2
+    assert report["schema_version"] == 3
     assert report["plan_coverage"] == [
         {"plan_index": 1, "terms": ["group one"], "category": "cs.CL", "fetched": 2, "kept": 2},
         {"plan_index": 2, "terms": ["group two"], "category": "cs.CL", "fetched": 2, "kept": 0},
@@ -380,7 +380,7 @@ def test_plan_coverage_persists_and_rebuilds_on_load(tmp_path):
     report = service.recommend(_profile(), limit=4, top=4)
     loaded = service.get_selection(report["selection_id"])
 
-    assert loaded["schema_version"] == 2
+    assert loaded["schema_version"] == 3
     assert loaded["plan_coverage"] == report["plan_coverage"]
     service.close()
 
@@ -443,7 +443,7 @@ def test_v1_report_still_readable_and_adoptable(tmp_path, pdf_bytes):
 def test_unknown_schema_version_rejected_on_load(tmp_path):
     service = _service(tmp_path, FakeArxiv([]), FakeAdvisor({}))
     selection_id = service.selections.new_id()
-    service.selections.save({"selection_id": selection_id, "schema_version": 3, "status": "ranked"})
+    service.selections.save({"selection_id": selection_id, "schema_version": 99, "status": "ranked"})
 
     with pytest.raises(SelectionStoreError, match="schema_version"):
         service.get_selection(selection_id)

@@ -15,7 +15,7 @@ QED-Tracker 是本地优先的 PDF 获取组件：发现、下载、校验和登
 存放于 MySQL `qed` 库五层模型（`qed_domain`/`qed_course`（共享）→
 `qt_knowledge`/`qt_books`/`qt_sources`（私有）），磁盘只保留 `raw/` 成品 PDF；
 `meta/resources/` 单资源 JSON 岛与 `Inventory` 类已于 QED-071 B 轮退役删除（无 DB 时服务降级
-启动，但清单/校验/交付类命令显式报错，不静默回退读岛，见[专用表设计](database-private-tables.md)「B 轮内容身份列契约」）。
+启动，但清单/校验/交付类命令显式报错，不静默回退读岛，见[数据库设计](database-design.md)「qt_books 详细设计（5.2）」）。
 
 Axiom-Flow 从 HTTP 导入边界之后负责不可变文档存储、OCR/解析、质量审阅和知识发布。两个项目
 不互相导入 Python 包，不共享数据库表或数据目录（共享 `qed` 库实例，`qt_*`/`af_*` 表命名空间

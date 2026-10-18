@@ -207,13 +207,21 @@ class BookFetchService:
         if book.holding == "owned":
             return {"ok": True, "book_id": book_id, "skipped": True, "reason": "已 owned，无需取书",
                     "file_path": book.file_path or ""}
-        # 状态检查：只有 candidate/decided/parallel/failed 状态可开始 fetch
-        from qed_tracker.db.models import BookStatus
+        # 状态检查（QED-076 拆列）：选用态 status ∈ {candidate, decided, parallel}
+        # 且下载态 download_state ∈ {none, failed} 方可取书；downloading 需先 cancel 复位，
+        # downloaded/verified 已到手（holding=owned 已于上方 no-op 返回）。
+        from qed_tracker.db.models import BookDownloadState, BookStatus
         current_status = BookStatus(book.status)
-        if current_status not in (BookStatus.CANDIDATE, BookStatus.DECIDED, BookStatus.PARALLEL, BookStatus.FAILED):
+        current_download = BookDownloadState(book.download_state)
+        if current_status not in (BookStatus.CANDIDATE, BookStatus.DECIDED, BookStatus.PARALLEL):
             raise ValueError(
-                f"当前状态 {current_status.value} 不可取书"
-                "（允许 candidate/decided/parallel/failed，需先 cancel 复位）"
+                f"当前选用状态 {current_status.value} 不可取书"
+                "（允许 candidate/decided/parallel）"
+            )
+        if current_download not in (BookDownloadState.NONE, BookDownloadState.FAILED):
+            raise ValueError(
+                f"当前下载状态 {current_download.value} 不可取书"
+                "（允许 none/failed；downloading 需先 cancel 复位）"
             )
         # 自动 decide：candidate/parallel → decided
         if current_status in (BookStatus.CANDIDATE, BookStatus.PARALLEL):
@@ -271,10 +279,10 @@ class BookFetchService:
             raise
         except Exception as exc:  # noqa: BLE001 - 任务层兜底：异常汇总为书级失败并留痕
             self.repo.add_source(book_id, channel="download", ok=False, note=f"取书任务异常：{exc}")
-            # 下载失败：仅 downloading 时置 failed，避免异常发生在 mark_owned 之后时
-            # 用 InvalidTransition 掩盖原始异常（QED-060）。
+            # 下载失败：仅 download_state=downloading 时置 failed，避免异常发生在 mark_owned 之后时
+            # 用 InvalidTransition 掩盖原始异常（QED-060/QED-076 拆列）。
             current = self.repo.get_book(book_id)
-            if current is not None and current.status == "downloading":
+            if current is not None and current.download_state == "downloading":
                 self.repo.fail_download(book_id)
             raise BookFetchError(f"取书任务异常：{exc}") from exc
         finally:
@@ -320,7 +328,7 @@ class BookFetchService:
         self.repo.add_source(book.book_id, channel=PAPER_SOURCE_CHANNEL, provider_id=arxiv_id,
                              page_url=candidate.page_url, download_url=candidate.download_url, ok=True,
                              note=f"{record.resource_id}")
-        self.repo.mark_owned(book.book_id, file_path=record.file["relative_path"], status="downloaded")
+        self.repo.mark_owned(book.book_id, file_path=record.file["relative_path"], download_state="downloaded")
         identity_note = self._record_content_identity(book.book_id, record)
         report(95, f"下载完成：{record.file['relative_path']}")
         return {
@@ -462,7 +470,7 @@ class BookFetchService:
                                          note=f"{record.resource_id}{content_note}")
                     # 阶段5 登记（裁决 4 书级完成判据）：mark_owned 唯一写 holding/file_path，
                     # 内容身份三列同事务边界紧随写入（QED-071 B 轮，岛已退役）。
-                    self.repo.mark_owned(state.book_id, file_path=record.file["relative_path"], status="downloaded")
+                    self.repo.mark_owned(state.book_id, file_path=record.file["relative_path"], download_state="downloaded")
                     identity_note = self._record_content_identity(state.book_id, record)
                     state.attempts.append({"provider": candidate.provider, "title": candidate.title,
                                            "ok": True, "note": record.resource_id})

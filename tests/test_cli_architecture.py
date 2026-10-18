@@ -209,7 +209,7 @@ def test_production_package_has_no_removed_runtime_dependencies():
     # apply_table_comments.py 已随 v0.1 数据库重构退役（ADR 0006：注释由 ORM comment= 建表即带）。
     # qed067_gateway_smoke.py = QED-067-1 人工冒烟件（默认测试不触网，见 code-map 登记）。
     # qed068_alter_book_kind.py = QED-068 A 步人工迁移件（qt_books 加 kind/course_id：
-    # 备份→ALTER→核验，红线顺序见 docs/architecture/database-private-tables.md；不触网）。
+    # 备份→ALTER→核验，红线顺序见 docs/architecture/database-design.md；不触网）。
     assert set((root / "scripts").rglob("*.py")) == {
         root / "scripts" / "qed_tracker_service.py",
         root / "scripts" / "qed067_gateway_smoke.py",

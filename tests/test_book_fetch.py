@@ -126,14 +126,15 @@ def seeded_book(repo):
 
 
 def test_fetch_success_first_candidate(repo, seeded_book, pdf_bytes, tmp_path):
-    """首候选可下载 → holding=owned + status=downloaded + 渠道留痕 ok=True。"""
+    """首候选可下载 → holding=owned + download_state=downloaded + 渠道留痕 ok=True。"""
     provider = FakeProvider("fake", [make_candidate("fake", "测试书")])
     service = build_service(repo, [provider], static_handler(pdf_bytes), data_root=tmp_path)
     outcome = service.fetch(seeded_book.book_id)
     assert outcome["ok"] is True
     assert outcome["file_path"]
     book = repo.get_book(seeded_book.book_id)
-    assert book.status == "downloaded"
+    assert book.status == "decided"
+    assert book.download_state == "downloaded"
     assert book.holding == "owned"
     sources = repo.list_sources(seeded_book.book_id)
     assert len(sources) == 1
@@ -173,7 +174,7 @@ def test_fetch_writes_content_check_mismatch_note(repo, tmp_path, text_pdf_bytes
                             data_root=tmp_path)
     outcome = service.fetch(book.book_id)
     assert outcome["ok"] is True
-    assert repo.get_book(book.book_id).status == "downloaded"
+    assert repo.get_book(book.book_id).download_state == "downloaded"
     ok_source = next(source for source in repo.list_sources(book.book_id) if source.ok)
     assert "内容校验警告" in ok_source.note
 
@@ -213,11 +214,11 @@ def test_fetch_timeout_switches_to_next_candidate(repo, seeded_book, pdf_bytes, 
     attempts = {a["provider"]: a for a in outcome["attempts"]}
     assert "超时" in attempts["slow"]["note"]
     assert attempts["fast"]["ok"] is True
-    assert repo.get_book(seeded_book.book_id).status == "downloaded"
+    assert repo.get_book(seeded_book.book_id).download_state == "downloaded"
 
 
 def test_fetch_all_fail_marks_failed(repo, seeded_book, tmp_path):
-    """可下载候选下载失败（HTTP 500）→ status=failed + 全部渠道 ok=False。"""
+    """可下载候选下载失败（HTTP 500）→ download_state=failed + 全部渠道 ok=False。"""
     provider = FakeProvider("broken", [make_candidate("broken", "测试书")])
     service = build_service(
         repo, [provider], lambda request: httpx.Response(500, request=request), data_root=tmp_path
@@ -226,7 +227,8 @@ def test_fetch_all_fail_marks_failed(repo, seeded_book, tmp_path):
         service.fetch(seeded_book.book_id)
     assert "broken" in str(exc_info.value)
     book = repo.get_book(seeded_book.book_id)
-    assert book.status == "failed"
+    assert book.status == "decided"
+    assert book.download_state == "failed"
     assert book.holding == "missing"
     sources = repo.list_sources(seeded_book.book_id)
     assert sources and all(source.ok is False for source in sources)
@@ -239,7 +241,7 @@ def test_fetch_no_downloadable_candidates(repo, seeded_book, tmp_path):
     with pytest.raises(BookFetchError) as exc_info:
         service.fetch(seeded_book.book_id)
     assert "libgen.example" in str(exc_info.value)
-    assert repo.get_book(seeded_book.book_id).status == "failed"
+    assert repo.get_book(seeded_book.book_id).download_state == "failed"
 
 
 def test_fetch_rejects_stuck_downloading_book(repo, seeded_book, tmp_path):
@@ -247,7 +249,7 @@ def test_fetch_rejects_stuck_downloading_book(repo, seeded_book, tmp_path):
     repo.decide_book(seeded_book.book_id)
     repo.start_download(seeded_book.book_id)
     service = build_service(repo, [FakeProvider("fake", [])], static_handler(b""), data_root=tmp_path)
-    with pytest.raises(ValueError, match="candidate/decided/parallel/failed"):
+    with pytest.raises(ValueError, match=r"允许 none/failed"):
         service.fetch(seeded_book.book_id)
 
 
@@ -257,16 +259,17 @@ def test_fetch_candidate_flow_decides_and_starts(repo, seeded_book, pdf_bytes, t
     service = build_service(repo, [provider], static_handler(pdf_bytes), data_root=tmp_path)
     outcome = service.fetch(seeded_book.book_id)
     assert outcome["ok"] is True
-    assert repo.get_book(seeded_book.book_id).status == "downloaded"
+    assert repo.get_book(seeded_book.book_id).download_state == "downloaded"
 
 
 def test_cancel_download_resets_to_decided(repo, seeded_book):
-    """cancel_download：downloading → decided，可重新 start。"""
+    """cancel_download：downloading → decided（download_state 复位 none），可重新 start。"""
     repo.decide_book(seeded_book.book_id)
     repo.start_download(seeded_book.book_id)
     book = repo.cancel_download(seeded_book.book_id)
     assert book.status == "decided"
-    assert repo.start_download(seeded_book.book_id).status == "downloading"
+    assert book.download_state == "none"
+    assert repo.start_download(seeded_book.book_id).download_state == "downloading"
 
 
 def test_fetch_tutorial_continues_after_invalid_status(repo, pdf_bytes, tmp_path):
@@ -291,7 +294,7 @@ def test_fetch_tutorial_continues_after_invalid_status(repo, pdf_bytes, tmp_path
     assert result["ok"] is False
     assert by_id[stuck.book_id]["ok"] is False
     assert by_id[good.book_id]["ok"] is True
-    assert repo.get_book(good.book_id).status == "downloaded"
+    assert repo.get_book(good.book_id).download_state == "downloaded"
 
 
 # ---------------- 查重双报提交面（QED-068 C 步 / 068-4） ----------------

@@ -13,8 +13,7 @@
 关联设计：[论文发现设计](../design/paper-discovery.md)（「百炼边界」节须改写）、
 [服务管理中心设计](../design/service-management.md)（模型模式与密钥分置）、
 [主线路径设计](../design/main-line-curriculum.md)（教材预填顾问）、
-[私有表架构](../architecture/database-private-tables.md) 与
-[共享表架构](../architecture/database-shared-tables.md)（`qed_llm_calls` 留痕面）
+[数据库设计](../architecture/database-design.md)（`qed_llm_calls` 留痕面）
 关联 ADR：[ADR 0003 暂定设计落点](../history/adr/0003-pending-design-location.md)、
 [ADR 0009 关闭计划归档](../history/adr/0009-closed-plan-archival.md)
 归档判定：待关闭时按 ADR 0009 做 Retain/Delete 两态判定
@@ -249,7 +248,7 @@
    - **甲（先修红再纳入）**：BUG-002 由编排线（QED-067 窗口）先定性并修复——判 packer 行为正确还是测试期望过期——本步在其转绿后执行，验收口径不变；代价是本步继续排队。
    - **乙（解耦推进）**：本步验收改为「`tests/test_orchestration.py` 的失败集合不新增，且三条 agentic 编号入册后由其自带用例证明 messages/validator 等价」，BUG-002 留给编排线自行收口；代价是全量门禁长期带一条已知红，「完成门禁全绿」须逐项举证归因（本轮 W-2 已按此口径交付）。
 6. 文档同步面：`design/exploration-pipeline.md`（注册表口径 + 清单）、`design/paper-discovery.md`
-   （模型面空窗口径）、`architecture/code-map.md`、`architecture/database-shared-tables.md:348-350`
+   （模型面空窗口径）、`architecture/code-map.md`、`architecture/database-design.md`（5.8 节）
    模板清单、`design/main-line-curriculum.md:88`、`design/download-pipeline.md:213/243/363/365`。
 7. 顺带修已查实漂移：`exploration-pipeline.md:109-110` 声称 `list_templates()` 供
    `/prompt-templates` 与 CLI `templates` 使用，**两个入口均已不在代码里**（QED-071 死码批清理时

@@ -17,7 +17,30 @@ SELECTION_ID_PATTERN = re.compile(r"^sel-\d{8}T\d{6}Z-[0-9a-f]{8}$")
 
 # QED-068-3：v2 增量字段（plan_index/fetched/kept）折进 search_plan JSON 条目落盘，
 # 顶层 plan_coverage 由读侧重建（零表结构改动，B-4 边界）。
-SUPPORTED_SCHEMA_VERSIONS = {1, 2}
+# QED-076：物理存储收敛为「实体列 + 单一 payload JSON」，报告 dict 形状不变，
+# 新增 v3 标记 payload 落位形态；v1/v2 报告仍可读取。
+SUPPORTED_SCHEMA_VERSIONS = {1, 2, 3}
+
+# 实体列（被 WHERE/排序/契约消费）；其余报告键全部折进 payload JSON。
+ENTITY_COLUMNS = frozenset({"selection_id", "schema_version", "status", "created_at", "updated_at"})
+PAYLOAD_KEYS = (
+    "profile", "temporary_goal", "allowed_categories", "search_plan", "search_failures",
+    "excluded_existing", "candidates", "assessments", "recommendations", "model",
+    "downloads", "error",
+)
+
+
+def _naive_utc(value: Any) -> datetime:
+    """报告 created_at（ISO 串或 datetime）→ naive UTC datetime（对齐 DateTime 列与 utc_now 口径）。"""
+    if isinstance(value, datetime):
+        return value.replace(tzinfo=None)
+    text = str(value or "").strip()
+    if text:
+        try:
+            return datetime.fromisoformat(text.replace("Z", "+00:00")).replace(tzinfo=None)
+        except ValueError:
+            pass
+    return datetime.now(UTC).replace(tzinfo=None)
 
 
 def plan_coverage_from_search_plan(search_plan: Any) -> list[dict[str, Any]]:
@@ -68,8 +91,8 @@ class SelectionStore:
         selection_id = str(report.get("selection_id") or "")
         if not SELECTION_ID_PATTERN.fullmatch(selection_id):
             raise ValueError("非法论文选择报告 ID")
-        # QED-068 B 步：探索 scope（领域/配方）折进 model JSON 落盘（零表结构改动，
-        # 与 plan_source 同法）；读侧由 load() 重建顶层 domain_id/recipe。
+        # QED-068 B 步：探索 scope（领域/配方）折进 model JSON 落盘（与 plan_source 同法）；
+        # 读侧由 load() 重建顶层 domain_id/recipe。
         scope = {
             "domain_id": str(report.get("domain_id") or ""),
             "recipe": str(report.get("recipe") or ""),
@@ -84,36 +107,29 @@ class SelectionStore:
             folded_model = dict(report.get("model") or {})
             folded_model["duplicates"] = duplicates
             report["model"] = folded_model
+        # QED-076 精简：非实体键折进单一 payload JSON；created_at 落 DATETIME、updated_at 每次写刷新。
+        payload: dict[str, Any] = {key: report.get(key) for key in PAYLOAD_KEYS}
+        payload["temporary_goal"] = report.get("temporary_goal", "")
+        payload["error"] = report.get("error", "")
+        created_at = _naive_utc(report.get("created_at"))
+        now = datetime.now(UTC).replace(tzinfo=None)
         with self._new_session() as session:
             existing = session.get(QtSelection, selection_id)
             if existing is not None:
-                for key in (
-                    "schema_version", "status", "created_at", "profile", "temporary_goal",
-                    "allowed_categories", "search_plan", "search_failures", "excluded_existing",
-                    "candidates", "assessments", "recommendations", "model", "downloads", "error",
-                ):
-                    if key in report:
-                        setattr(existing, key, report[key])
+                existing.schema_version = report.get("schema_version", existing.schema_version)
+                existing.status = report.get("status", existing.status)
+                existing.created_at = created_at
+                existing.updated_at = now
+                existing.payload = payload
             else:
-                row = QtSelection(
+                session.add(QtSelection(
                     selection_id=selection_id,
                     schema_version=report.get("schema_version", 1),
                     status=report.get("status", ""),
-                    created_at=report.get("created_at", datetime.now(UTC).isoformat()),
-                    profile=report.get("profile"),
-                    temporary_goal=report.get("temporary_goal", ""),
-                    allowed_categories=report.get("allowed_categories"),
-                    search_plan=report.get("search_plan"),
-                    search_failures=report.get("search_failures"),
-                    excluded_existing=report.get("excluded_existing"),
-                    candidates=report.get("candidates"),
-                    assessments=report.get("assessments"),
-                    recommendations=report.get("recommendations"),
-                    model=report.get("model"),
-                    downloads=report.get("downloads"),
-                    error=report.get("error", ""),
-                )
-                session.add(row)
+                    created_at=created_at,
+                    updated_at=now,
+                    payload=payload,
+                ))
             session.commit()
         return selection_id
 

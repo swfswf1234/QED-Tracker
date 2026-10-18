@@ -763,7 +763,7 @@ def create_app(
         }
 
     # ---------------- 五层端点（QED-031：qt_knowledge / qt_books / qt_sources） ----------------
-    # 契约：docs/architecture/database-private-tables.md。彻底隐藏语义在数据层实现（rejected/superseded/failed 默认过滤）。
+    # 契约：docs/architecture/database-design.md。彻底隐藏语义在数据层实现（rejected/superseded/failed 默认过滤）。
 
     def _kn(app: Application) -> KnowledgeRepository:
         if app._knowledge_repository is None:
@@ -1508,7 +1508,7 @@ def create_app(
         if not path.is_file():
             raise api_error(404, "FILE_NOT_FOUND", f"文件不存在：{relative}")
         digest, size, pages = _inspect_local_pdf(path)
-        repo.mark_owned(book_id, file_path=path.relative_to(data_root).as_posix(), status="downloaded")
+        repo.mark_owned(book_id, file_path=path.relative_to(data_root).as_posix(), download_state="downloaded")
         try:
             repo.set_content_identity(book_id, sha256=digest, size_bytes=size, page_count=pages)
         except ValueError as exc:
@@ -1583,7 +1583,7 @@ def create_app(
             cv = verify_content(target, expected)
             if not cv.passed:
                 content_note = f"；内容校验警告：{cv.message}"
-        repo.mark_owned(book_id, file_path=relative, status="downloaded")
+        repo.mark_owned(book_id, file_path=relative, download_state="downloaded")
         try:
             repo.set_content_identity(book_id, sha256=digest, size_bytes=size, page_count=pages)
         except ValueError as exc:
@@ -1612,7 +1612,7 @@ def create_app(
 
     @fastapi_app.post("/api/v1/books/{book_id}/start")
     def book_start(book_id: str) -> dict[str, Any]:
-        """decided → downloading（开始下载）。"""
+        """download_state none/failed → downloading（开始下载；status 须为 decided，QED-076 拆列）。"""
         repo = _kn(app)
         row = repo.get_book(book_id)
         if row is None:
@@ -1622,7 +1622,7 @@ def create_app(
 
     @fastapi_app.post("/api/v1/books/{book_id}/fail")
     def book_fail(book_id: str) -> dict[str, Any]:
-        """downloading → failed（下载失败）。"""
+        """download_state downloading → failed（下载失败；QED-076 拆列）。"""
         repo = _kn(app)
         row = repo.get_book(book_id)
         if row is None:
@@ -1632,7 +1632,7 @@ def create_app(
 
     @fastapi_app.post("/api/v1/books/{book_id}/verify")
     def book_verify(book_id: str) -> dict[str, Any]:
-        """downloaded → verified（验收通过）。"""
+        """download_state downloaded → verified（验收通过；QED-076 拆列）。"""
         repo = _kn(app)
         row = repo.get_book(book_id)
         if row is None:
@@ -1642,7 +1642,7 @@ def create_app(
 
     @fastapi_app.post("/api/v1/books/{book_id}/cancel")
     def book_cancel(book_id: str) -> dict[str, Any]:
-        """downloading → decided（取消下载复位，QED-060）。"""
+        """download_state downloading → none（取消下载复位，选用态 status 保持 decided；QED-060/QED-076）。"""
         repo = _kn(app)
         row = repo.get_book(book_id)
         if row is None:

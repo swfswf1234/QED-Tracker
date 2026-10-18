@@ -1,7 +1,7 @@
 # 计划索引
 
 状态：Current
-最后更新：2026-10-15
+最后更新：2026-10-17
 
 本目录只保存尚未关闭的跨模块实施计划。任务状态以[待办列表](../trackers/todo.md)为准；计划完成后将关闭证据写入 completed，正文默认归档至 [历史基线](../history/index.md)（[ADR 0009](../history/adr/0009-closed-plan-archival.md)；Delete 仅限内容已完全并入固定文档且无独立查阅价值、或用户明确指示）。
 
@@ -57,8 +57,11 @@
 
 - [缺陷修复台账](2026-09-14-bugfix-ledger.md)（2026-09-14，QED-070；2026-09-30 用户裁决移入 todo 普通任务轮滚动承载）：滚动缺陷登记与修复跟踪。
 
-
 ## 已完成计划
+
+- [数据库设计文档合并](../history/baselines/2026-10-17-database-design-doc-consolidation.md)（2026-10-17 立项，QED-077；2026-10-17 关闭）：合并 `database-private-tables.md` + `database-shared-tables.md` 为单一 `docs/architecture/database-design.md`（根仓 master 八章体裁、四章裁剪）；`qt_*` 正本 + `qed_domain`/`qed_course` 受托建表镜像（形状正本归根仓 master）+ `qed_knowledge_point`/`qed_llm_calls` 交互契约；旧两文归档 `docs/history/`，立 [ADR 0012](../adr/0012-database-design-doc-consolidation.md) 取代 ADR 0007；全量 667 passed、文档守护 9/9。**已按 ADR 0009 Retain 归档至 history/baselines/**。
+
+- [数据库设计评估与优化](../history/baselines/2026-10-16-db-design-optimization.md)（2026-10-16 用户直接裁决立项，QED-076；2026-10-16 关闭）：共享表归属改判后 Tracker 受托建表对齐（`qed_domain`/`qed_course` 补 `meta`、`domain_id` 放宽 64）+ `qt_books` 语义升「资源库」（`kind` 扩博客/网页）与 `status` 拆 `status`/`download_state` 两列 + `qt_books`/`qt_knowledge` 各加 `meta JSON` 调试槽 + `qt_selections` 过度列化精简（折进 `payload`）+ `course_id` 列宽统一；五项裁决、拆列状态机设计、精简设计与红线迁移顺序见正文；全量 667 passed，生产 `qed` 迁移转人工。**已按 ADR 0009 Retain 归档至 history/baselines/**。
 
 - [todo 任务管理治理轮](../history/baselines/2026-09-30-todo-governance-round.md)（2026-09-30 立项 + 同日关闭，QED-075）：todo 新增「普通任务轮」节 + v1.0 表逐行重审后冻结成功标准 + QED-070 移入普通任务轮滚动承载 + 三类产物落位规范（ADR 0011 + 既有标准扩写、不新增目录）+ logs/tmp 存量清扫；成功标准 1~7 全达成。**已按 ADR 0009 Retain 归档至 history/baselines/**。
 

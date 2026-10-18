@@ -11,7 +11,7 @@
 > 本文档整合原 plans 中 `2026-09-exploration-pipeline.md`、`2026-09-exploration-overview.md`、
 > `2026-08-prompt-optimization.md`（Accepted 设计）的当前契约与已确认裁决，作为探索管线
 > 的**唯一设计事实源**。跨项目时序（8900 探索会话管理）、状态机写主体（领域 6 态 / 课程 5 态）、
-> explore_pending 载荷、写权限例外一律以 [数据库共享表设计](../architecture/database-shared-tables.md) 为准，本文档只
+> explore_pending 载荷、写权限例外一律以 [数据库设计](../architecture/database-design.md) 为准，本文档只
 > 链接不复制。
 
 ## 目的与边界
@@ -288,14 +288,14 @@ dry-run **不落盘**（只同步返回报告）；落盘发生在 run 后台任
   （**课程 5 态，无「已生成」**，2026-09-11 用户裁决）。
 - 写主体：（领域 LLM 轨由 8900 驱动生成与推进，8901 提供轮次确认与采纳端点；课程阶段流转
   经 8901 `PATCH /courses`（REQ-077）；手动轨全程经 8901 端点推进）详见
-  [数据库共享表设计](../architecture/database-shared-tables.md)状态机节。
+  [数据库设计](../architecture/database-design.md)状态机节。
 
 ## 探索状态机与载荷
 
 - **领域 6 态、课程 5 态，不混用**（2026-09-11 用户裁决）：领域 `未开始 → 已生成 → 探索中 →
   待确认 → 已完成`；课程 `未开始 → 探索中 → 待确认 → 已完成`（**无「已生成」**）；两者
   `探索中/待确认 → 失败`。写主体分工、`explore_pending` 载荷 structure 见
-  [数据库共享表设计](../architecture/database-shared-tables.md)状态机节。
+  [数据库设计](../architecture/database-design.md)状态机节。
   （`失败` 为契约保留态，当前代码无写入点：错误路径写 `待确认` + `explore_pending={kind:"error"}`，
   实现口径见共享表设计头注。）
 - `explore_pending.kind` 归一为 `review_results` / `name_confirmation` / `error` 三形态
@@ -335,7 +335,6 @@ qed-tracker domains explore 高等数学 --confirm-name 高等数学
 | 文档 | 关系 |
 | --- | --- |
 | [知识录入设计](knowledge-import.md) | 手动入口（跳过 LLM 直接落库，复用同一状态机） |
-| [数据库共享表设计](../architecture/database-shared-tables.md) | 状态机写主体（领域 6 态 / 课程 5 态）、explore_pending 载荷、写权限例外（唯一事实源） |
-| [数据库专用表设计](../architecture/database-private-tables.md) | qt_knowledge/qt_books 落库（DDL 与状态机） |
+| [数据库设计](../architecture/database-design.md) | 状态机写主体（领域 6 态 / 课程 5 态）、explore_pending 载荷、写权限例外（共享表形状正本归根仓 master，本文镜像其受托建表面）；qt_knowledge/qt_books 落库 DDL 与状态机（本项目正本） |
 | [基线数据](../history/baselines/2026-08-prompt-explore-baseline.md) | 优化前后对照基线（qed_llm_calls 073~079） |
 | [架构 API](../architecture/api.md) | dry-run / apply-results / re-explore 端点定义 |

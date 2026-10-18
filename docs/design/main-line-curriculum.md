@@ -13,7 +13,7 @@
 
 ## 1. 课程体系（历史模型留档，已由知识链承接）
 
-> 课程体系数据模型事实源 = `qed_course`/`qed_domain` 共享表（[数据库共享表设计](../architecture/database-shared-tables.md)）
+> 课程体系数据模型事实源 = `qed_course`/`qed_domain` 共享表（[数据库设计](../architecture/database-design.md)）
 > 与 `docs/knowledge/` 标准答案目录（[知识录入设计](knowledge-import.md)）。本节原 JSON 样本、
 > 字段表与 14 门课程清单为 QED-026 时代历史模型留档（原 `migrations/data/math.json` 种子，
 > 已随 ADR 0006 迁移链删除），不再现行；`stages`/`stage` 值域已统一为四档
@@ -31,7 +31,7 @@
 
 ## 3. 渠道记录
 
-- 运行时渠道事实由 `qt_sources` 承载（[数据库专用表设计](../architecture/database-private-tables.md)），
+- 运行时渠道事实由 `qt_sources` 承载（[数据库设计](../architecture/database-design.md)），
   汇总视图由 `mainline channels` 聚合（见 §4：全量遍历 qt_books 聚合 qt_sources，refs 多归属
   不重复计数）。
 - 与[来源探索与评估](../plans/2026-09-source-discovery.md)互补：文档矩阵 = 人工评估结论（连通性/覆盖/质量）；

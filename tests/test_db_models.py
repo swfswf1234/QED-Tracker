@@ -8,6 +8,7 @@ from sqlalchemy.orm import sessionmaker
 
 from qed_tracker.db.models import (
     Base,
+    BookDownloadState,
     BookKind,
     BookStatus,
     KnowledgeStatus,
@@ -23,7 +24,7 @@ _DOMAIN_EXPLORE_COLUMNS = {
 }
 _DOMAIN_EXPECTED_COLUMNS = {
     "domain_id", "name", "description", "level", "scope", "exploration_stage",
-    "classic_tracks", "stages", "path_results", "explore_pending",
+    "classic_tracks", "stages", "path_results", "explore_pending", "meta",
     "created_by", "updated_by", "created_at", "updated_at",
 }
 
@@ -39,9 +40,12 @@ def session():
 
 def test_enums_complete() -> None:
     assert {s.value for s in KnowledgeStatus} == {"draft", "confirmed"}
+    # QED-076 裁决 3：合一 status 拆为选用四态 + 下载五态两套正交枚举
     assert {s.value for s in BookStatus} == {
         "candidate", "decided", "parallel", "retired",
-        "downloading", "downloaded", "verified", "failed",
+    }
+    assert {s.value for s in BookDownloadState} == {
+        "none", "downloading", "downloaded", "verified", "failed",
     }
 
 
@@ -134,8 +138,8 @@ def test_qt_books_unique_constraints() -> None:
 
 
 def test_book_kind_enum() -> None:
-    """QED-068 A 步：书本化类别枚举（blog 预留未实现，不进值域）。"""
-    assert {k.value for k in BookKind} == {"book", "paper"}
+    """QED-076 裁决 2：资源类别枚举开放式扩展（blog/webpage 预留值，当前无写入路径）。"""
+    assert {k.value for k in BookKind} == {"book", "paper", "blog", "webpage"}
 
 
 def test_qt_books_paper_columns(session) -> None:
@@ -180,11 +184,37 @@ def test_qt_sources_foreign_key_to_books() -> None:
     assert fk.column.table.name == "qt_books"
 
 
+def test_qt_books_download_state_and_meta_columns(session) -> None:
+    """QED-076 裁决 3/5：status 拆出 download_state（默认 none）+ 扩展槽 meta + domain_id 定档 64。"""
+    table = QtBook.__table__
+    columns = {c.name: c for c in table.columns}
+    assert {"status", "download_state", "meta"} <= set(columns)
+    assert columns["download_state"].default.arg == BookDownloadState.NONE.value
+    assert columns["download_state"].nullable is False
+    assert columns["meta"].nullable is True
+    # 宽度定档（裁决 5 附带修复：qt_books.domain_id 对齐 qed_domain 64）
+    assert columns["domain_id"].type.length == 64
+    assert {"ix_qt_books_status", "ix_qt_books_download_state"} <= {idx.name for idx in table.indexes}
+
+    now = __import__("qed_tracker.db.engine", fromlist=["utc_now"]).utc_now()
+    book = QtBook(book_id="math-b77", title="拆列默认", language="zh",
+                 domain_id="math", created_at=now, updated_at=now)
+    session.add(book)
+    session.commit()
+    session.expire_all()
+    row = session.get(QtBook, "math-b77")
+    assert row.status == BookStatus.CANDIDATE.value
+    assert row.download_state == BookDownloadState.NONE.value
+    assert row.meta is None
+    payload = row.to_dict()
+    assert payload["download_state"] == "none" and "meta" in payload
+
+
 # qed_course 重构断言（2026-08-27：note→description + track + exploration_stage）
 _COURSE_EXPECTED_COLUMNS = {
     "course_id", "domain_id", "sort_order", "name", "aliases", "track", "stage",
     "prerequisites", "related_targets", "description", "exploration_stage",
-    "explore_pending",
+    "explore_pending", "meta",
     "created_by", "updated_by", "created_at", "updated_at",
 }
 

@@ -262,7 +262,8 @@ def test_list_books_filters_are_anded(client, repo):
 
 def test_list_books_invalid_kind_422_and_no_hit_empty_array(client, repo):
     _seed_library(repo)
-    resp = client.get("/api/v1/books", params={"kind": "blog"})
+    # blog/webpage 已随 QED-076 裁决 2 进入 BookKind；用枚举外值测 422
+    resp = client.get("/api/v1/books", params={"kind": "patent"})
     assert resp.status_code == 422
     assert resp.json()["detail"]["code"] == "INVALID_PARAMS"
     assert client.get("/api/v1/books", params={"domain_id": "physics"}).json() == []
@@ -580,8 +581,10 @@ def test_book_cancel_wrong_state_409(client, repo):
 def test_book_start_fail_verify_lifecycle(client, repo):
     _make_book(repo, f"{ABBR}-b12")
     repo.decide_book(f"{ABBR}-b12")
-    assert client.post(f"/api/v1/books/{ABBR}-b12/start").json()["status"] == "downloading"
-    assert client.post(f"/api/v1/books/{ABBR}-b12/fail").json()["status"] == "failed"
+    # QED-076 拆列：下载生命周期走 download_state，选用态 status 恒 decided
+    start = client.post(f"/api/v1/books/{ABBR}-b12/start").json()
+    assert start["download_state"] == "downloading" and start["status"] == "decided"
+    assert client.post(f"/api/v1/books/{ABBR}-b12/fail").json()["download_state"] == "failed"
     repo.start_download(f"{ABBR}-b12")
-    repo.mark_owned(f"{ABBR}-b12", file_path="raw/math/math_analysis/x.pdf", status="downloaded")
-    assert client.post(f"/api/v1/books/{ABBR}-b12/verify").json()["status"] == "verified"
+    repo.mark_owned(f"{ABBR}-b12", file_path="raw/math/math_analysis/x.pdf", download_state="downloaded")
+    assert client.post(f"/api/v1/books/{ABBR}-b12/verify").json()["download_state"] == "verified"

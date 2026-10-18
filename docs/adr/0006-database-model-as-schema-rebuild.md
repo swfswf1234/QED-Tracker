@@ -63,12 +63,11 @@
 
 - 关联标准：[文档治理规范](../standards/doc-governance.md)、
   [测试架构与门禁](../standards/testing.md)、[本地开发环境](../standards/local-dev.md)
-- 关联文档：[数据库专用表设计](../architecture/database-private-tables.md)、
-  [数据库共享表设计](../architecture/database-shared-tables.md)（迁移史改写为「Schema 自愈」，
-  2026-09-07 按表族拆分，见 ADR 0007）、
+- 关联文档：[数据库设计](../architecture/database-design.md)（迁移史改写为「Schema 自愈」；
+  原按表族拆分两文已于 ADR 0012 合并回单文件）、
   [代码映射](../architecture/code-map.md)（db 模块登记）、
   [下载管线设计](../design/download-pipeline.md)（0018 前置依赖表述）
 - 关联 ADR：[ADR 0001](0001-tracker-service-architecture.md)（服务化，数据库入口沿用）、
   根仓库 ADR 0003/0009（共享表命名空间与所有权）
 - 承载任务：QED-053（v0.1 数据库重构，todo 登记）
-- 固定文档落点：[数据库专用表设计](../architecture/database-private-tables.md)「Schema 自愈（ADR 0006：模型即 schema）」节
+- 固定文档落点：[数据库设计](../architecture/database-design.md)「Schema 自愈（ADR 0006：模型即 schema）」节

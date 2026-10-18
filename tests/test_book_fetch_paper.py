@@ -132,7 +132,7 @@ def test_paper_fetch_lands_in_domain_papers_year_bucket_and_skips_book_search(re
     assert (tmp_path / relative).exists()
 
     book = repo.get_book(book_id)
-    assert book.status == "downloaded" and book.holding == "owned"
+    assert book.download_state == "downloaded" and book.holding == "owned"
     assert book.sha256 and book.size_bytes and book.page_count
     channels = [(item.channel, item.ok) for item in repo.list_sources(book_id)]
     assert ("arxiv", True) in channels
@@ -160,6 +160,7 @@ def test_paper_fetch_without_arxiv_source_fails_before_state_change(repo, tmp_pa
     with pytest.raises(BookFetchError, match="arXiv"):
         service.fetch(book_id)
     assert repo.get_book(book_id).status == "decided"
+    assert repo.get_book(book_id).download_state == "none"
 
 
 def test_paper_fetch_without_arxiv_identity_reports_error(repo, tmp_path):
@@ -174,7 +175,7 @@ def test_paper_fetch_without_arxiv_identity_reports_error(repo, tmp_path):
     with pytest.raises(BookFetchError, match="身份"):
         service.fetch(book.book_id)
     assert book_provider.queries == []
-    assert repo.get_book(book.book_id).status != "downloading"
+    assert repo.get_book(book.book_id).download_state != "downloading"
 
 
 def test_paper_fetch_without_domain_is_rejected(repo, tmp_path, pdf_bytes):
@@ -199,7 +200,7 @@ def test_paper_download_failure_marks_book_failed_and_leaves_trace(repo, tmp_pat
     book_id = adopted_book(repo)
     with pytest.raises(BookFetchError, match="论文取书失败"):
         service.fetch(book_id)
-    assert repo.get_book(book_id).status == "failed"
+    assert repo.get_book(book_id).download_state == "failed"
     assert [item.ok for item in repo.list_sources(book_id) if item.channel == "arxiv"] == [False, False]
 
 
@@ -210,7 +211,7 @@ def test_paper_source_resolution_error_is_wrapped(repo, tmp_path):
     book_id = adopted_book(repo)
     with pytest.raises(BookFetchError):
         service.fetch(book_id)
-    assert repo.get_book(book_id).status != "downloading"
+    assert repo.get_book(book_id).download_state != "downloading"
 
 
 # ---------------- 查重双报（QED-068 C 步 / 068-4） ----------------

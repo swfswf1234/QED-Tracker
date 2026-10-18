@@ -1,13 +1,13 @@
 # ADR 0007：数据库设计文档按表族拆分（共享/专用两文 + DDL 展示统一）
 
-状态：Absorbed（2026-09-21 用户确认转承接归档，[ADR 0010](../../adr/0010-absorbed-adr-archival.md)）
+状态：Superseded（原 Absorbed 2026-09-21；2026-10-17 按表族拆分决定被 [ADR 0012](../../adr/0012-database-design-doc-consolidation.md) 撤销，合并回单一 database-design.md）
 日期：2026-09-07
-最后更新：2026-09-21
+最后更新：2026-10-17
 领域：工程治理
 决策阶段：v0.1
 取代：[ADR 0005](0005-shared-tables-doc-location.md)（部分——仅其决定③「全库 DDL 单文档两区」条款）
-被取代：—
-承接落点：[数据库共享表设计](../../architecture/database-shared-tables.md) 与 [数据库专用表设计](../../architecture/database-private-tables.md)（拆分结果与 DDL 展示规范两文自承载）；「一个事实一个维护位置」见 [文档治理规范](../../standards/doc-governance.md)
+被取代：[ADR 0012](../../adr/0012-database-design-doc-consolidation.md)（2026-10-17 撤销按表族拆分，合并回单一 database-design.md）
+承接落点：原拆分两文 [数据库共享表设计](../database-shared-tables.md) 与 [数据库专用表设计](../database-private-tables.md)（2026-10-17 合并入 [数据库设计](../../architecture/database-design.md) 并归档 history/，ADR 0012）；「一个事实一个维护位置」见 [文档治理规范](../../standards/doc-governance.md)
 
 ## 背景
 

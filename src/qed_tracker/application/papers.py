@@ -174,7 +174,7 @@ class PaperService:
         selection_id = self.selections.new_id()
         report: dict[str, Any] = {
             "selection_id": selection_id,
-            "schema_version": 2,
+            "schema_version": 3,
             "status": "planning",
             "created_at": datetime.now(UTC).isoformat(),
             "domain_id": (domain_id or "").strip(),
