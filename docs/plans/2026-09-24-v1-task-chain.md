@@ -2,13 +2,13 @@
 
 状态：评审通过（2026-09-24 用户确认三主线与批次口径；待裁项仅剩调研稿 #4/#7、#11~#18 归属）
 任务类型：Plan（任务链条梳理与登记，不改代码、不改各任务契约）
-最后更新：2026-09-24
+最后更新：2026-10-20
 需求方：用户（参照 QED-Engine 根仓库 ARCH-024「QED-Tracker（V1.0）持续优化轮」）
 目标项目：QED-Tracker
 评审方：用户
 关联设计：[论文发现设计](../design/paper-discovery.md)、[下载管线设计](../design/download-pipeline.md)、
 [探索管线设计](../design/exploration-pipeline.md)、[服务管理设计](../design/service-management.md)
-关联 Tracker：QED-067 / QED-068 / QED-069 / QED-070（根侧对应 ARCH-024 滚动壳）
+关联 Tracker：QED-067 / QED-068 / QED-069 / QED-070（根侧对应 ARCH-024 滚动壳）／QED-080（承接根仓库 REQ-119）
 关联计划：[QED-067 计划](2026-09-14-local-llm-langchain.md)、[QED-068 计划](../history/baselines/2026-09-14-paper-pipeline-alignment.md)、
 [QED-069 计划](2026-09-14-download-channel-evaluation.md)、[QED-070 台账](2026-09-14-bugfix-ledger.md)、
 [DeepTutor 调研稿](2026-09-21-deeptutor-survey.md)
@@ -76,6 +76,83 @@ v1.0 判定「完成」= 下表三主线全部达到交付口径 + E 收口轮�
    - 线 2：QED-068-1~5 详细方案（2026-09-21 已裁决 fallback 与 years_limit=3）；
    - 线 3：QED-068-4 下载安全件、QED-069 渠道评估、QED-070 台账、OPS-001（8900 侧，非本仓）。
 4. **④ REQ-020② 找得率回执（QED-069）**：口径已定义、基线待采集，采集完成即回执根仓库。
+
+### 承载根仓库 REQ-119（四张共享表字段定档承接，2026-10-18 根侧代登）
+
+| 项 | 值 |
+| --- | --- |
+| 需求方 | QED-Engine 根仓库（REQ-118 四表逐列定档轮 → 请求稿 REQ-119） |
+| 目标项目 | QED-Tracker（8901） |
+| 接口面 | 共享库 `qed_domain`／`qed_course` 两表形状 ＋ 本仓 `docs/architecture/database-design.md` 的 `qed_llm_calls` 快照节 ＋ 8901 课程／领域响应字段；无端口／协议／`.env` 变量变化 |
+| 评审方 | 用户 |
+| 执行方 | QED-Tracker 会话（`src/qed_tracker/db/models.py` ＋ `ensure_schema` ＋ 本仓 docs 与门禁） |
+| 验收标准 | R1~R6 逐条回执（落地／推后／拒绝）并附本仓门禁输出；落地项须同批通知根侧随步其读写矩阵与 `shared_tables.py` 列清单 |
+
+| ID | 对象 | 请求 | 本仓执行位 | 兼容性 |
+| --- | --- | --- | --- | --- |
+| R1 | `qed_domain`、`qed_course` | 各加一枚扩展槽 `meta JSON`（未定档字段先入本列，只读不筛；定档后升实体列并清空对应键），与四表同口径 | `src/qed_tracker/db/models.py` 两表声明 | 加法；但列集不一致触发自愈＝**整表 DROP+CREATE**，清 `path_results`／`explore_pending` 探索产物 → **择窗执行并先备份**（ADR 0006） |
+| R2 | `qed_domain.domain_id`（PK）、`qed_course.domain_id` | 宽度 VARCHAR(32) → **VARCHAR(64)**，与根侧 `qed_knowledge_point.domain_id` 同宽（同一逻辑引用现两档宽度） | 同上 | 放宽、无截断风险（现网最长领域标识远小于 32）；与 R1 同批重建一次即可 |
+| R3 | `domain_id`／`course_id` | 把「**主键不可变**」（创建后不得改值）写进本仓文档的写权限节 | `docs/architecture/database-design.md` | 纯文档登记，零 schema 变更；根侧以两列为坐标建 `idx_kp_domain` 检索，改值即碎引用且无级联约束 |
+| R4 | `qed_domain.level`、`qed_domain.scope` | 只改**注释口径**（`level`＝默认学习层级如「本科」、`scope`＝学科知识边界描述），**不改列名** | `src/qed_tracker/db/models.py` 列 comment | 注释级；现注释交叉，改列名会破坏 8901 API 面 |
+| R5 | `qed_domain.path_results`、`qed_course.related_targets` | **两列删除**（用户裁决，根侧 2026-10-18 定案），须连同 8901 响应字段与本仓 `docs/architecture/api.md` 的课程／领域响应清单一批摘除 | `src/qed_tracker/db/models.py`、`src/qed_tracker/db/knowledge_repository.py`、`src/qed_tracker/api/main.py`、`src/qed_tracker/courses.py`、`docs/architecture/api.md` | 破坏性契约变更；`related_targets` 全仓无生产者写非空值（唯一写点＝建课 `[]`）、`path_results` 有写入与透出，删除前须确认无消费依赖 |
+| R6 | 本仓 `docs/architecture/database-design.md` 表 `qed_llm_calls` 快照节 | 该节自称「下列 DDL 即真实建表语句」，现缺 `meta` 列与三条二级索引、`provider` 注释仍旧口径 → ① 随步更新，或 ② **改为指针**指回建表方根仓库 `backend/qed_engine/services/llm/call_log.py`（事实源唯一），本仓只登记消费语义与「绝不 DROP 重建」约束 | `docs/architecture/database-design.md` | 纯文档；根侧启动期 `ensure_columns`／`ensure_comments`／`ensure_indexes` 已把真实表补齐，快照不改即漂移 |
+
+- 本仓若为承接**新建** `docs/plans/` 专稿，第一步必须同步 `tests/test_documentation.py` 的文档清单白名单，否则文档门禁即红。
+- `meta` 使用守则（随请求一并登记）：不进 `WHERE`、不建函数索引；不放密钥与个人信息；不放跨项目契约字段——
+  需要过滤或参与唯一键即为该字段**定档**之时。
+
+### 承载根仓库 REQ-124（技能正本治理承接，2026-10-18 根侧代登）
+
+| 项 | 值 |
+| --- | --- |
+| 需求方 | QED-Engine 根仓库（工具层接线轮，2026-10-17 → 请求稿 REQ-124） |
+| 目标项目 | QED-Tracker（8901） |
+| 接口面 | 无端口／协议／`.env`／数据布局变化；只涉本仓 `.qoder/skills/`（L2 治理四件套 + L3 `qed-db-alter-redline-window`，即本仓技能**正本**）的版本控制状态、两枚 `description` 文案与四件套骨架一致性 |
+| 评审方 | 用户 |
+| 执行方 | QED-Tracker 会话（本仓 `.gitignore` ＋ 本仓技能文件 ＋ 本仓门禁） |
+| 验收标准 | R1~R3 逐条回执（落地／推后／拒绝）并附本仓门禁输出；回执记入根侧请求稿「过程与证据」节，本仓 todo `QED-081` 行随执行推进 |
+
+| ID | 对象 | 请求 | 本仓执行位 | 兼容性 |
+| --- | --- | --- | --- | --- |
+| R1 | `.qoder/skills/` 五枚技能正本 | **纳入版本控制**。当前只存在于工作区磁盘：`git check-ignore -v .qoder/skills/qed-intake/SKILL.md` → `.gitignore:22:.qoder/`，`git ls-files .qoder` 计数 **0** → 工作区丢失（换机、清理、误删）即不可恢复，而根仓库工具层接线后这两端（Qoder／opencode）都**直读同一正本**。形态三择一由本仓裁决：① 从 `.gitignore` 移除 `.qoder/` 整体纳入；② 改白名单只放行技能；③ 维持忽略并在本仓文档成文声明「技能离线维护」＋风险与重建口径 | `.gitignore`（现第 22 行 `.qoder/`）；②的可行写法须先把目录模式改为内容模式，否则 Git 无法重新纳入被排除目录的子项：`.qoder/*` ＋ `!.qoder/skills/` | 加法（不改任何代码行为）；代价＝`git status` 噪声与 `.gitignore` 行号变动；同目录 `.qoder/settings.json` 是否随之入库属本仓裁决 |
+| R2 | `qed-db-alter-redline-window/SKILL.md` 与 `qed-intake/SKILL.md` 的 `description` | **瘦身到值长 ≤200 字符**（值长＝`description: ` 前缀之后；技能清单每次会话随可用技能表全量注入上下文，属纯常驻成本）。实测值长：db-alter **393**／intake **212** 超阈，closeout 199／implement 181／plan 181 合规 | 两枚 `SKILL.md` 的 frontmatter 一行 | 纯文案；收紧触发词面时建议 db-alter 保留「加列／ALTER／迁移脚本／生产库红线」四个主触发词 |
+| R3 | 治理四件套（`qed-intake`／`qed-plan`／`qed-implement`／`qed-closeout`）骨架 | **保持「骨架相同、差异受控」**：与根仓库同名技能共享骨架（frontmatter 仅 `name` + `description`、步骤小节、`## 指针` 小节、判据只引概念不复述正文），差异只允许出现在①本仓标准映射表名、②本仓守护测试名、③本仓特有判据条目。属**对齐请求**：根侧「技能最小契约」尚未定档，本仓可先自查与声明，定档后按契约收敛 | 四枚 `SKILL.md`（现行数 50/30/29/37，根仓库 43/34/28/44；各仓自持正本属设计内，[ADR 0022](../../../docs/adr/0022-task-chain-clarifications.md) 决定 6） | 纯文案对齐；不改任何判据语义 |
+
+- **端无关防线**（后续每次技能改动均适用）：技能正文与 `description` 不得直接引用单一 agent 端的专有工具名
+  （如 `AskUserQuestion`／`Agent tool`／`subagent_type`／browser-use MCP 名／`TodoWrite`），应使用概念名并按需给两端映射；
+  本轮实读五枚技能命中 **0** 条，故 R1~R3 不含此项整改，仅作防线登记。
+- 本仓若为承接**新建** `docs/plans/` 专稿，第一步必须同步 `tests/test_documentation.py` 的文档清单白名单，否则文档门禁即红
+  （本节由根侧代登进**既有**文件，不新建 md，白名单不受影响）。
+- 根侧不代改本仓技能文件与本仓 `.gitignore`；代登范围止于本仓 todo `QED-081` 行与本节，执行与门禁归本仓会话。
+  （2026-10-20 更新：用户明示放行根侧直接操作本仓文件，本条随之改判，执行与本仓门禁见下节「REQ-124 逐条回执」。）
+
+## REQ-124 逐条回执（2026-10-20，本仓执行）
+
+| 条 | 回执 | 本仓执行与证据 |
+| --- | --- | --- |
+| R1 | 落地（形态②白名单；**待本仓提交**） | `.gitignore` 原第 22 行 `.qoder/` 改为 `.qoder/*` ＋ `!.qoder/skills/`（目录模式改内容模式，否则 Git 无法重新纳入被排除目录的子项）。实测：`git check-ignore -v .qoder/skills/qed-intake/SKILL.md` → exit 1（不再忽略）；`.qoder/settings.json` 与 `.qoder/tmp/*` 仍命中 `.gitignore:24:.qoder/*`；`git status --porcelain -uall .qoder` 列出五枚 `SKILL.md`；假想新增 `.qoder/skills/probe-new/SKILL.md` 同 exit 1（未来新技能文件不再被无声吞掉）。`git add .qoder/skills` 与提交属本仓 git 动作，按用户裁决「只改文件，不代提交」由人工执行 |
+| R2 | 落地 | 两枚超阈 `description` 改写：db-alter 393→**188**（保留「加列／ALTER／迁移脚本／生产库红线」四枚主触发词）、intake 212→**190**（保留「接任务／任务开始／定级／立项」）。五枚值长实测 closeout 199／db-alter 188／implement 181／intake 190／plan 181，全部 ≤200 |
+| R3 | 落地（对齐骨架 ＋ 自查声明） | 四枚小节与根仓库同名技能逐一对齐（下表）；frontmatter 只留 `name` + `description`；判据改为只引概念（原 intake 复述本仓「变更分级与边界」表正文的五条删除）；差异全部落在三类允许项内 |
+
+**R3 骨架自查（小节逐枚对照）**：
+
+| 技能 | 根仓库小节 | 本仓小节（对齐后） | 受控差异（允许类别） |
+| --- | --- | --- | --- |
+| `qed-intake` | 1 读必读文档／2 定级／3 立项／指针 | 同 | ① 判据正文＝本仓 `AGENTS.md`「变更分级与边界」＋ todo「规则」节（本仓暂无独立任务生命周期标准）；② 守护＝`tests/test_documentation.py`（本仓无根侧 `tests/contract/` 治理守护）；③ 三层承载表与 QED-070 滚动缺陷台账 |
+| `qed-plan` | 步骤／指针 | 同（原 `## 边界` 改 `## 指针` 并并入指针项） | ③ 元数据与必需章节清单由本技能承载（根侧该正文在其 task-lifecycle），已在指针内声明为本仓事实 |
+| `qed-implement` | 步骤／隔离铁律／调试 | 同（步骤补「记录过程」与步骤 1 的「文档控制代码」范围锁死句） | ③ 私有表 `qt_*` 加列先走 L3 `qed-db-alter-redline-window`；`tmp/` 落点（ADR 0011）与 `qed_llm_calls` 留痕两则为本仓特有约束 |
+| `qed-closeout` | 1 门禁全绿／2 逐条对照关闭／3 台账与文档同步／4 跨项目回执／5 git | 同（§2 由「计划关闭两态判定」改题「逐条对照关闭」，Retain／Delete 收为其子项；§3 补本仓守护的顺带自查） | ① 门禁节名＝本仓 `docs/guides/development.md`「验证门禁」；③ 归档口径按本仓 ADR 0009（`docs/history/baselines/`）与 `completed.md` 四列形态（ID／关闭日期／结果／验证证据） |
+
+- 端无关防线复核（对齐后复扫）：本仓五枚技能正文与 `description` 命中 `AskUserQuestion`／`Agent tool`／
+  `subagent_type`／`browser-use`／`TodoWrite` **0 条**；`qed-intake` 原「用 question 工具询问用户」改为
+  概念表述「询问用户」。
+- 本仓门禁（2026-10-20，解释器 `D:/software/anaconda3/envs/QED_env/python.exe`，cwd＝本仓）：
+  `pytest tests/test_documentation.py -q` → 9 passed；`pytest tests -q` → 667 passed, 1 skipped in 44.11s；
+  `ruff check src tests scripts` → All checks passed。本轮改动只涉 `.gitignore` 与五枚 `SKILL.md` 文案，
+  零代码改动，其技能文件不在 `test_documentation.py` 扫描面（该测试只扫 `README.md`／`AGENTS.md`／`docs/**`）。
+- 执行授权与判例例外：本仓技能文件与本仓 `.gitignore` 由根侧会话直接改动，属上文「根侧不代改本仓文件」
+  常规口径的例外，依据＝用户本轮明示「当前允许你直接操作子项目」＋三项裁决（只改文件不代提交／R2 由根侧
+  起草并落笔／R3 直接对齐骨架）；R1 形态由改判前提（取消 opencode 接线，只保留 Qoder 侧）收敛为形态②。
 
 ## 待裁决项（集中登记，批次 0 一次裁决）
 

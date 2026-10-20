@@ -66,9 +66,14 @@
 | 5 验证 | 跑完整门禁，整理证据 | **验收** | [testing](../standards/testing.md)、[local-dev](../standards/local-dev.md) | `verification-before-completion` |
 | 6 收尾 | 计划两态判定、todo 移 `completed.md`、同步设计/架构/索引 | **确认关闭** | [doc-governance](../standards/doc-governance.md) | `qed-closeout`；声称完成前配 `verification-before-completion`，大功能或合并前配 `requesting-code-review` |
 
-**标准映射机制**：全局工具层（`~/.config/opencode/` 的默认开发 agent 提示与 `qed-*` 技能）只引用
-「概念」（任务生命周期、文档治理、测试门禁、本地环境、模块映射），实际文件由
-根 [AGENTS.md](../../AGENTS.md)「标准映射」表定位，技能不硬编码本仓库路径。本仓库暂无独立
+**标准映射机制**：技能与工具层为 **Qoder 单端**（2026-10-20 起；opencode 接线层经用户授权取消，不立 ADR，
+机器级配置目录改名停用为 `~/.config/opencode.disabled-2026-10-20` 备查）。全局 L1 通用技能正本在机器级
+`~/.qoder/skills/`（由 Qoder 自动发现，无需清单配置），本仓 L2/L3 技能正本在 `.qoder/skills/`，agent 端
+直读正本、不持有副本。技能只引用「概念」（任务生命周期、文档治理、测试门禁、本地环境、模块映射）：
+不硬编码本仓库路径，不写单一 agent 端的专有工具名，`description` 值长 ≤200 字符（技能清单每会话全量注入，
+属常驻成本）。`.qoder/` 的版本控制取白名单形态 `.qoder/*` ＋ `!.qoder/skills/` ＋ `!.qoder/settings.json`——
+技能正本与权限边界入库，`scratch/`、`tmp/`、缓存等本机面继续忽略（目录模式必须改成内容模式，否则被排除
+目录的子项无法重新纳入）。实际文件由本仓 [AGENTS.md](../../AGENTS.md)「标准映射」表定位。本仓库暂无独立
 `task-lifecycle.md`，任务生命周期口径内联于 `AGENTS.md`「变更分级与边界」。
 
 ## 分支与提交
