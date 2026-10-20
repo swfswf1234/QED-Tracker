@@ -68,7 +68,9 @@ conda run -n qed_env python scripts/qed_tracker_service.py restart --wait --mode
 
 运行事实：PID 文件 `logs/qed-tracker.pid`，模式状态文件 `logs/qed-tracker-mode`，
 子进程输出落 `logs/qed-tracker-serve.log`，应用日志写 `logs/qed-tracker.log`。退出码
-`0` 成功/幂等、`1` 运行失败、`2` 参数错误。
+`0` 成功/幂等（含按端口真停外部实例）、`1` 运行失败（spawn 失败、health 超时、终止不掉）、
+`2` 参数错误、`3` 端口由非本脚本启动的进程监听且 `netstat` 反查不到监听 PID（无从处置，
+脚本不终止任何进程）。
 
 **停止可靠性语义**（2026-09-04，与根仓库 8900/8903 脚本同构）：判活用内核句柄探测
 （探测失败不再误判为「已死」）；优雅信号（CTRL_BREAK）未生效由强杀兜底成功时回显
@@ -76,6 +78,13 @@ conda run -n qed_env python scripts/qed_tracker_service.py restart --wait --mode
 仍存活则退出码 1 显式报 `stop failed`（绝不假 stopped），按提示手动
 `taskkill /PID <pid> /T /F` 后重试 `stop` 清理 PID 文件。停止后可再用 `status` 复核，
 避免残留进程占用端口。
+
+**无 PID 文件时的端口兜底**（2026-10-20，BUG-007）：`stop` 在 PID 文件缺失而 8901 端口在听时
+按端口 `netstat` 反查监听 PID，对它走同一条「优雅停止 → 强杀兜底 → 存活复核」链并回显
+`stopped (unmanaged listener pid <n>)`，退出码 `0`；端口本就关闭回显 `not running (no pid file)`、
+`0`；反查不到 PID 回显端口与处置建议、退出码 `3` 且零终止调用。三形在输出与退出码上可判定，
+供根仓库 8900 控制中心引用停止原因。`restart` 取回 `stop` 的退出码，非 `0` 即中止并不拉起新实例
+（停止失败仍重启＝双实例）。
 
 ### 2.2 CLI 方式（前台运行，排查/临时用）
 
