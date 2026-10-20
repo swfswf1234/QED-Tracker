@@ -130,7 +130,7 @@ v1.0 判定「完成」= 下表三主线全部达到交付口径 + E 收口轮�
 
 | 条 | 回执 | 本仓执行与证据 |
 | --- | --- | --- |
-| R1 | 落地（形态②白名单；**待本仓提交**） | `.gitignore` 原第 22 行 `.qoder/` 改为 `.qoder/*` ＋ `!.qoder/skills/`（目录模式改内容模式，否则 Git 无法重新纳入被排除目录的子项）。实测：`git check-ignore -v .qoder/skills/qed-intake/SKILL.md` → exit 1（不再忽略）；`.qoder/settings.json` 与 `.qoder/tmp/*` 仍命中 `.gitignore:24:.qoder/*`；`git status --porcelain -uall .qoder` 列出五枚 `SKILL.md`；假想新增 `.qoder/skills/probe-new/SKILL.md` 同 exit 1（未来新技能文件不再被无声吞掉）。`git add .qoder/skills` 与提交属本仓 git 动作，按用户裁决「只改文件，不代提交」由人工执行 |
+| R1 | 落地（形态②白名单；已于 2026-10-20 随本仓 `067d5b9` 入库） | `.gitignore` 原第 22 行 `.qoder/` 改为 `.qoder/*` ＋ `!.qoder/skills/`（目录模式改内容模式，否则 Git 无法重新纳入被排除目录的子项）。实测：`git check-ignore -v .qoder/skills/qed-intake/SKILL.md` → exit 1（不再忽略）；`.qoder/settings.json` 与 `.qoder/tmp/*` 仍命中 `.gitignore:24:.qoder/*`；`git status --porcelain -uall .qoder` 列出五枚 `SKILL.md`；假想新增 `.qoder/skills/probe-new/SKILL.md` 同 exit 1（未来新技能文件不再被无声吞掉）。提交动作：先按用户裁决「只改文件，不代提交」留人工，后经用户 2026-10-20 当令「那么就 git 重新上传更新掉即可」由根侧会话**逐枚点名 stage** 代执行＝`067d5b9`，提交后 `git ls-files .qoder/skills` 实测由 0 转 **5**；本仓 `docs/trackers/todo.md` 未随批（含并行 QED-079 行，其计划正文尚未入树，整文件提交会在 HEAD 留断链） |
 | R2 | 落地 | 两枚超阈 `description` 改写：db-alter 393→**188**（保留「加列／ALTER／迁移脚本／生产库红线」四枚主触发词）、intake 212→**190**（保留「接任务／任务开始／定级／立项」）。五枚值长实测 closeout 199／db-alter 188／implement 181／intake 190／plan 181，全部 ≤200 |
 | R3 | 落地（对齐骨架 ＋ 自查声明） | 四枚小节与根仓库同名技能逐一对齐（下表）；frontmatter 只留 `name` + `description`；判据改为只引概念（原 intake 复述本仓「变更分级与边界」表正文的五条删除）；差异全部落在三类允许项内 |
 
@@ -147,7 +147,10 @@ v1.0 判定「完成」= 下表三主线全部达到交付口径 + E 收口轮�
   `subagent_type`／`browser-use`／`TodoWrite` **0 条**；`qed-intake` 原「用 question 工具询问用户」改为
   概念表述「询问用户」。
 - 本仓门禁（2026-10-20，解释器 `D:/software/anaconda3/envs/QED_env/python.exe`，cwd＝本仓）：
-  `pytest tests/test_documentation.py -q` → 9 passed；`pytest tests -q` → 667 passed, 1 skipped in 44.11s；
+  `pytest tests/test_documentation.py -q` → 9 passed；`pytest tests -q` → 667 passed, 1 skipped in 44.11s
+  （2026-10-20 提交后复跑＝**668 passed／1 skipped**：多出的一枚属并行窗口新入用例；根侧把请求稿归档到
+  `docs/history/plans/2026-10/` 后本仓 `test_all_documentation_links_resolve` 曾转红，已把 todo `QED-081`
+  行的请求稿链接改指新路径）；
   `ruff check src tests scripts` → All checks passed。本轮改动只涉 `.gitignore` 与五枚 `SKILL.md` 文案，
   零代码改动，其技能文件不在 `test_documentation.py` 扫描面（该测试只扫 `README.md`／`AGENTS.md`／`docs/**`）。
 - 执行授权与判例例外：本仓技能文件与本仓 `.gitignore` 由根侧会话直接改动，属上文「根侧不代改本仓文件」
