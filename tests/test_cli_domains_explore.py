@@ -26,7 +26,7 @@ _REPORT = {
                      "stage": "基础", "prerequisites": []}],
         "path": {"notes": "", "edges": [], "graph_td": "graph TD\n"},
     },
-    "calls": [{"step": "domain", "template_id": "domain-explore/domain@v4", "duration_ms": 5},
+    "calls": [{"step": "domain", "template_id": "domain-explore/domain@v9", "duration_ms": 5},
               {"step": "courses", "template_id": "domain-explore/courses@v8", "duration_ms": 6}],
 }
 
