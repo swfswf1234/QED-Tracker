@@ -8,7 +8,7 @@
 关联代码：`scripts/qed_tracker_service.py`、`src/qed_tracker/config.py`、`src/qed_tracker/llm_client.py`、
 `src/qed_tracker/cli.py`（serve 命令）、`src/qed_tracker/api/main.py`（CORS）、自身 `.env`
 关联测试：`tests/test_service_scripts.py`、`tests/test_llm_client.py`、
-`tests/test_config_catalog_matching.py`（`.env` 优先级与密钥唯一变量）、`tests/test_bailian_advisor.py`、
+`tests/test_config_catalog_matching.py`（`.env` 优先级与密钥唯一变量）、`tests/test_paper_advisor.py`、
 `tests/test_main_line_advisor.py`（gateway 路由）
 关联 ADR：[ADR 0001](../adr/0001-tracker-service-architecture.md)、[ADR 0008](../history/adr/0008-design-doc-scope-reshuffle.md)、[ADR 0011](../adr/0011-artifact-placement-hygiene.md)
 
@@ -36,7 +36,7 @@ QED-Tracker 以 8901 HTTP 服务运行，启动命令为 `qed-tracker serve`（�
 ## 决策登记（QED-037/038 定案，2026-08-20 评审）
 
 > 1. 本子项目只以 qwen 模型提供 API：`local` 模式 = 自身 `.env` 的 `API_KEY` 直连 dashscope；
-> 2. 三处 advisor（bailian / book_advisor / main_line）`_complete` 统一经 llm_client 兼容层，
+> 2. 三处 advisor（paper_advisor / book_advisor / main_line）`_complete` 统一经 llm_client 兼容层，
 >    业务 API 不变；
 > 3. local 调用记录 `qed_llm_calls` 取值 `service=qed_tracker`、`mode=api`、`provider=qwen`、
 >    `endpoint=text`（direct 本质为云端 API key 调用，mode 记 api 与根仓库路由语义一致）；
@@ -102,14 +102,20 @@ QED-Tracker/
 | 操作 | 根仓库调用 | 结果来源 |
 | --- | --- | --- |
 | start | `python scripts/qed_tracker_service.py start`（workdir=QED-Tracker） | stdout 首行 `pid: <n>` 或读 `logs/qed-tracker.pid` |
-| stop | `python scripts/qed_tracker_service.py stop` | 脚本自含优雅停止 + 强杀兜底 + 复核，退出码 0 成功 / 1 终止失败 |
-| restart | `python scripts/qed_tracker_service.py restart` | 同上 |
+| stop | `python scripts/qed_tracker_service.py stop` | 脚本自含优雅停止 + 强杀兜底 + 复核；退出码 `0` 成功（含无 PID 文件时按端口真停外部实例）、`1` 终止失败、`3` 端口在听但 `netstat` 反查不到监听 PID（零终止调用） |
+| restart | `python scripts/qed_tracker_service.py restart` | 取回 `stop` 的退出码，非 `0` 即中止并原样返回该码（不拉起第二实例），`0` 才继续 start |
 | 状态 | 8900 既有端口探测不变（socket + HTTP，不调用脚本） | — |
 
 - 脚本**自含完整生命周期**（PID 文件 + 优雅停止 + 强杀兜底），8900 无需再持有 Popen 句柄；
   `_MANAGED` 的 PID 记录可改为启动后读脚本输出/PID 文件，仅用于前端展示。
 - 8900 的启动/停止过渡窗口（15s）、端口探测、并发 409 语义均不变；停止未运行服务的幂等
-  由 8900 现有探测先行判断（脚本侧 stop 对未运行也幂等退出 0）。
+  由 8900 现有探测先行判断（脚本侧 stop 在端口不通时同样幂等退出 `0`）。
+- **无 PID 文件而端口在听**（BUG-007）：本脚本是 8901 端口的生命周期属主，该形先按 `netstat`
+  反查监听 PID，再走同一条「优雅停止 → 强杀兜底 → 存活复核」链真停并退出 `0`，使 8900 不持有
+  句柄也能确认端口释放；反查不到 PID 时退出 `3` 并打印人工处置指引、零终止调用。8900 的
+  `_stop_via_script` 接受 `0` 与 `3` 两种退出码后自行复核端口（见根仓库
+  `docs/design/service-hosting.md`）。这与根仓库自有 8900/8903 脚本的「只检测不杀」**有意不同**：
+  控制中心对非托管进程无处置权，脚本对自己端口的实例有。
 - 环境继承：8900 以自身进程环境调用脚本（根 `.env` 已注入），`serve` 的 `.env` 查找
   （config.py 自身 `.env` → 根 `.env` 兜底）覆盖独立启动场景；`--mode` 经子进程 env
   注入 `QED_API_SELECT`。
@@ -174,8 +180,9 @@ QED-Tracker/
 `QED_LLM_GATEWAY_URL`、`QED_MAX_DOWNLOAD_BYTES`（512 MiB，下载字节硬顶）。
 
 - `QED_SOURCES`：特例处理（env 或文件，逗号分隔），默认
-  `internet_archive, open_library, google_books, libgen_li`（libgen_li 为发现专用来源，
-  metadata_only + 人工下载 links，无直链不落盘）。
+  `internet_archive, open_library, libgen_li`（libgen_li 为发现专用来源，
+  metadata_only + 人工下载 links，无直链不落盘）。`google_books` 于 2026-10-20 按 QED-079 裁决摘除
+  （匿名配额全球共享、按日计量，实测整渠道 429），需要时显式写回本键或用 `--source google_books`。
 - `API_KEY`：唯一密钥变量，经 `_ENV_KEYS` + `llm_api_key()` 读取（无别名回退）。
 - `QED_BOOK_*` 七键与 `QED_FETCH_ATTEMPT_TIMEOUT` 的取书语义见
   [下载管线设计](download-pipeline.md)配置项清单。
@@ -189,8 +196,11 @@ QED-Tracker/
 | `local` | `direct` | 用自身 `.env` 的 `API_KEY` 直连 dashscope 文字模型，**不依赖 8900 在线**（独立性铁律） |
 | `qed-engine` | `gateway` | HTTP 调 `QED_LLM_GATEWAY_URL` 的 `/llm/text` 网关（`{prompt, system?, prompt_template?, max_tokens?}` → `{reply, call_id}`），**不接触密钥**，密钥只存根仓库 |
 
-- 三处 advisor（bailian / book_advisor / main_line）`_complete` 统一经兼容层，业务 API 不变；
+- 三处 advisor（paper_advisor / book_advisor / main_line）`_complete` 统一经兼容层，业务 API 不变；
   service 脚本 `--mode` 经子进程 env 注入 `QED_API_SELECT` 生效。
+- **默认口径（QED-074 DL-1~DL-3）**：v1.0 及之前默认走 `qed-engine`（现根 `.env` 即此值），
+  `local`/`api` 只在显式切换时生效；两通路共用同一 prompt 注册表与校验器，切换只经
+  `QED_API_SELECT`，业务代码不写死分支。
 - local 调用记录由 `llm_client.py` 写 qed 库 `qed_llm_calls` 表
   （`service=qed_tracker` / `mode=api` / `provider=qwen` / `endpoint=text`）；`qed-engine` 模式下
   网关统一写表，本仓不重复写。**表结构契约**以根仓库
@@ -221,7 +231,7 @@ QED-Tracker/
 - `tests/test_config_catalog_matching.py` 覆盖 `.env` 来源优先级与密钥唯一变量（QED-038：
   `llm_api_key` 只读 `API_KEY`，无别名回退）；`tests/test_llm_client.py`（10 用例）覆盖
   `direct` / `gateway` 双模式与 `qed_llm_calls` 落库/降级（固定 fixture，不访问公网）；
-  `tests/test_bailian_advisor.py`、`tests/test_main_line_advisor.py` 覆盖 gateway 路由
+  `tests/test_paper_advisor.py`、`tests/test_main_line_advisor.py` 覆盖 gateway 路由
   （不接触密钥）。
 - 真实冒烟：自身 `.env` 生效（`local` 直连可用，无 8900 也能评估）；`--mode qed-engine`
   重启后经 8900 `/llm/text` 调用成功且调用记录 `service=qed_tracker` 落库；`--mode local`

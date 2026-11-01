@@ -17,7 +17,8 @@ from typing import Any
 DEFAULT_SOURCES = (
     "internet_archive",
     "open_library",
-    "google_books",
+    # 2026-10-20 QED-079 裁决：google_books 匿名配额是全球共享 consumer 的 Queries per day（实测整渠道 429），
+    # 按「删项即禁用」摘除；适配器保留在 PROVIDER_TYPES，显式 --source google_books 仍可复测。
     "libgen_li",  # QED-021：发现专用来源（metadata_only + 人工下载 links，无直链不落盘）
 )
 
@@ -184,7 +185,7 @@ def degradation_notice(settings: Settings) -> str:
     """无 `.env` 或缺密钥时的启动尾注提醒。"""
     missing = []
     if not settings.llm_configured:
-        missing.append("API_KEY（LLM 评估降级：catalog evaluate 跳过评估只落候选）")
+        missing.append("API_KEY（LLM 能力降级：模型顾问面不构建）")
     if not settings.db_configured:
         missing.append("QED_DB_PASSWORD（MySQL 必选：qt_tasks/qt_selections 需要数据库连接）")
     if not missing:

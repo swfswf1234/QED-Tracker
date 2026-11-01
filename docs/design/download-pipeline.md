@@ -56,7 +56,10 @@ qt_books.status 承载（详见[数据库设计](../architecture/database-design
 
 教材来源实现 `search(query, limit)`、`resolve(candidate)` 和 `close()`。搜索结果统一为 `Candidate`，包含来源身份、标题、作者、语言、年份、版次、格式、大小、页面 URL、下载 URL、可用性、外部标识和可选摘要。
 
-内置教材来源为 Internet Archive、Open Library、Google Books 和 **libgen_li**。来源可以只返回元数据；只有 `availability=downloadable` 的候选能够进入下载器。单个来源的协议变化不得中断其他来源。
+内置教材来源适配器为 Internet Archive、Open Library、Google Books 和 **libgen_li**；**默认启用渠道**为前两者加
+**libgen_li**。Google Books 于 2026-10-20 按 QED-079 用户裁决从 `DEFAULT_SOURCES` 摘除：其无 key 匿名配额是
+全球共享 consumer 的 *Queries per day*，实测整渠道恒 429，不可依赖；适配器与 `PROVIDER_TYPES` 保留，
+显式 `--source google_books` 仍可复测。来源可以只返回元数据；只有 `availability=downloadable` 的候选能够进入下载器。单个来源的协议变化不得中断其他来源。
 
 **libgen_li 为「发现专用」来源**（2026-08-07 用户裁决恢复，边界约束见
 [来源探索与评估计划](../plans/2026-09-source-discovery.md)）：只搜索与解析书目信息及下载方案（torrent / IPFS CID / ed2k 链接，写入 `Candidate.links`），候选恒为 `availability=metadata_only`，**永不自动写文件**。文件落地必须由人工下载后经登记端点（`POST /resources/{id}/register`）进入资源体系；登记端点执行 PDF 校验、SHA-256 计算与去重，与自动下载同一套通用逻辑。annas_archive / zlib 保持退役（`RETIRED_PROVIDERS`）。
@@ -193,7 +196,8 @@ LLM 辅助评估（书单筛选，`POST /tasks/catalog/evaluate` 按课程批量
 
 - **输入**：qt_books 单行（title/original_title/part/authors/publisher/edition/year/language）。
 - **渠道遍历顺序** = `QED_SOURCES` 声明顺序（internet_archive → open_library →
-  google_books → libgen_li）；删项即禁用，不另设渠道开关。libgen_li 恒 metadata_only，
+  libgen_li）；删项即禁用，不另设渠道开关（`google_books` 已于 2026-10-20 由此摘除，见「来源协议」节）。
+  libgen_li 恒 metadata_only，
   只产人工指引候选，永不进入自动下载循环。
 - **硬编码检索词规则集**（渠道内命中即止，跨渠道独立执行；出版社/丛书/年份不进检索词，
   只作确认线索）：
@@ -235,10 +239,10 @@ LLM 辅助评估（书单筛选，`POST /tasks/catalog/evaluate` 按课程批量
 |---|---|
 | internet_archive | search `fl[]` 增 description/publisher；resolve 顺带读 metadata 的 description/publisher/date |
 | open_library | search fields 增 publisher/subtitle/first_sentence/number_of_pages_median |
-| google_books | 解析 volumeInfo 的 description/publisher/pageCount |
+| google_books | 解析 volumeInfo 的 description/publisher/pageCount（2026-10-20 起非默认渠道，适配器保留） |
 | libgen_li | 回填已解析但丢弃的 Publisher；页数进 Candidate |
 
-**第二层之二：LLM 确认评估**。复用 Bailian 结构化输出模式（坏 JSON 一次修复重试、调用
+**第二层之二：LLM 确认评估**。复用论文顾问的结构化输出模式（坏 JSON 一次修复重试、调用
 预算、qed_llm_calls 审计），contract `book-confirm/assess@v1`：输入 = 期望元数据 + 候选
 介绍（书名/作者/语言为关键字段，出版社/版本/年份为辅助），输出 verdict ∈
 {confirmed, uncertain} + summary。
