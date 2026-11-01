@@ -113,7 +113,7 @@ def validate_domain(data: Any) -> dict[str, Any]:
         _require(stage in stages, f"{course_id}.stage 必须是 stages（{stages}）之一：{stage}")
         if "aliases" in course:
             _str_list(course.get("aliases", []), f"{course_id}.aliases")
-        _text(course.get("summary"), 400, f"{course_id}.summary")
+        _text(course.get("summary"), 500, f"{course_id}.summary")
         pres_raw = course.get("prerequisites", [])
         _require(isinstance(pres_raw, list) and all(isinstance(p, str) for p in pres_raw),
                  f"{course_id}.prerequisites 必须是字符串数组")
@@ -164,7 +164,11 @@ def validate_domain(data: Any) -> dict[str, Any]:
 
 _POSITIONS_5 = ("beginner", "intermediate", "advanced", "comprehensive", "elective")
 _ALLOWED_AUTHOR_ROLES = ("author", "translator")
-_ALLOWED_PARTS = ("", "上册", "下册", "Vol.1", "Vol.2", "Vol.3")
+_ALLOWED_PARTS = ("", "全本", "上册", "下册", "Vol.1", "Vol.2", "Vol.3", "Vol.4")
+"""分卷值域：与探索模板 tutorials@v5 同口径（2026-10-26 裁决：模板产出必须可导入），另收 Vol.N 通配。"""
+_VOL_PART_RE = re.compile(r"^Vol\.\d+$")
+_INTRO_MIN = 100
+"""教程介绍下限：取探索模板值，高于模板会在导入侧悄悄拒掉模型合法产出。"""
 _ALLOWED_LANGUAGES = ("zh", "en")
 _ROLES_VALUES = ("textbook", "exercises", "solutions")
 
@@ -181,7 +185,7 @@ def _validate_ref_entry(ref: Any, label: str) -> None:
     _require(isinstance(ref, dict), f"{label} 必须是对象")
     _text(ref.get("title"), 256, f"{label}.title")
     part = _text(ref.get("part", ""), 8, f"{label}.part", nonempty=False)
-    _require(part in _ALLOWED_PARTS, f"{label}.part 值域错误：{part}")
+    _require(part in _ALLOWED_PARTS or _VOL_PART_RE.match(part), f"{label}.part 值域错误：{part}")
     authors = ref.get("authors", [])
     _require(isinstance(authors, list) and authors, f"{label}.authors 必须是非空数组")
     for k, a in enumerate(authors):
@@ -248,7 +252,7 @@ def validate_course(data: Any) -> dict[str, Any]:
         _require(position in _POSITIONS_5,
                  f"tutorials[{i}].position 值域错误：{position}")
         intro = _text(item.get("intro"), 2000, f"tutorials[{i}].intro")
-        _require(len(intro) >= 120, f"tutorials[{i}].intro 至少 120 字")
+        _require(len(intro) >= _INTRO_MIN, f"tutorials[{i}].intro 至少 {_INTRO_MIN} 字")
 
         # textbook_ref: 非空数组
         textbook_ref = item.get("textbook_ref", [])

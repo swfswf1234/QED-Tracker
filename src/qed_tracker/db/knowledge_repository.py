@@ -970,6 +970,21 @@ class KnowledgeRepository:
         with self._session_factory() as session:
             return session.get(QtBook, book_id)
 
+    def update_book_meta(self, book_id: str, meta: dict[str, Any]) -> QtBook:
+        """扩展槽按键合并写入（REQ-118 守则＝试验字段先入 meta；根仓库 REQ-121 书级简介键位＝meta.intro）。
+
+        只并入参键、不清已存键；其余列不经本方法改写（值域与审计归本仓自身定档）。
+        """
+        with self._session_factory() as session:
+            row = session.get(QtBook, book_id)
+            if row is None:
+                raise KeyError(f"书籍不存在：{book_id}")
+            row.meta = {**(row.meta or {}), **meta}
+            row.updated_at = utc_now()
+            session.commit()
+            session.refresh(row)
+            return row
+
     def _transition_book(self, book_id: str, target: BookStatus, **fields: Any) -> QtBook:
         with self._session_factory() as session:
             row = session.get(QtBook, book_id)

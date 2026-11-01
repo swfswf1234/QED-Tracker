@@ -3,7 +3,8 @@
 覆盖：书库化创建（201/409/422）、原地登记与人工导入（mark_owned 唯一写入口、
 D9 命名、无归属 422、不覆盖用户文件 409、跳过初筛门槛）、书级 fetch（202、
 任务成功 owned / 已 owned no-op / 退役 409）、教程级 fetch（refs 聚合 /
-include_parallel / 404）、同书与同教程活动任务查重 409、内容身份三列约束 409（D17 兜底）。
+include_parallel / 404）、同书与同教程活动任务查重 409、内容身份三列约束 409（D17 兜底）、
+书级扩展槽写面（PATCH /books/{id} 的 meta 按键合并与 GET 全列透传，承接根仓库 REQ-121）。
 
 默认测试不访问公网：providers 为假实现，下载走 MockTransport；LLM 由
 monkeypatch 清空。
@@ -245,6 +246,24 @@ def test_list_books_rows_carry_kind_and_course(client, repo):
     assert by_id[f"{ABBR}-b01"]["course_id"] == ""
     assert by_id["math-b01"]["kind"] == "paper"
     assert by_id["math-b02"]["course_id"] == COURSE
+
+
+def test_patch_book_writes_meta_by_key_and_get_books_passes_it_through(client, repo):
+    """书级扩展槽写面（承接根仓库 REQ-121 R1 收窄＝meta.intro 键位）：只认 meta、按键合并、GET 全列透传。"""
+    _seed_library(repo)
+    resp = client.patch(f"/api/v1/books/{ABBR}-b01", json={"meta": {"intro": "本书讲什么"}})
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["meta"]["intro"] == "本书讲什么"
+
+    merged = client.patch(f"/api/v1/books/{ABBR}-b01", json={"meta": {"debug_flag": True}})
+    assert merged.json()["meta"] == {"intro": "本书讲什么", "debug_flag": True}
+    assert repo.get_book(f"{ABBR}-b01").meta == {"intro": "本书讲什么", "debug_flag": True}
+    listed = {row["book_id"]: row for row in client.get("/api/v1/books").json()}
+    assert listed[f"{ABBR}-b01"]["meta"]["debug_flag"] is True
+
+    assert client.patch("/api/v1/books/nope-b01", json={"meta": {"a": 1}}).status_code == 404
+    assert client.patch(f"/api/v1/books/{ABBR}-b01", json={"meta": "文本"}).status_code == 422
+    assert client.patch(f"/api/v1/books/{ABBR}-b01", json={"notes": "x"}).status_code == 422
 
 
 def test_list_books_filters_are_anded(client, repo):

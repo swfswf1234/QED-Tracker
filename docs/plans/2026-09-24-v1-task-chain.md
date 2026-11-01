@@ -2,16 +2,16 @@
 
 状态：评审通过（2026-09-24 用户确认三主线与批次口径；待裁项仅剩调研稿 #4/#7、#11~#18 归属）
 任务类型：Plan（任务链条梳理与登记，不改代码、不改各任务契约）
-最后更新：2026-10-20
+最后更新：2026-11-01
 需求方：用户（参照 QED-Engine 根仓库 ARCH-024「QED-Tracker（V1.0）持续优化轮」）
 目标项目：QED-Tracker
 评审方：用户
 关联设计：[论文发现设计](../design/paper-discovery.md)、[下载管线设计](../design/download-pipeline.md)、
 [探索管线设计](../design/exploration-pipeline.md)、[服务管理设计](../design/service-management.md)
-关联 Tracker：QED-067 / QED-068 / QED-069 / QED-070（根侧对应 ARCH-024 滚动壳）／QED-080（承接根仓库 REQ-119）
-关联计划：[QED-067 计划](2026-09-14-local-llm-langchain.md)、[QED-068 计划](../history/baselines/2026-09-14-paper-pipeline-alignment.md)、
+关联 Tracker：QED-067 / QED-068 / QED-069 / QED-070（根侧对应 ARCH-024 滚动壳）／QED-078（REQ-128，已作废关闭）／QED-080（承接根仓库 REQ-119）／QED-081（承接根仓库 REQ-124，长期守则行）／QED-082（承接根仓库 REQ-121）／QED-083（承接根仓库 DEFECT-024，已落地关闭）
+关联计划：[QED-067 计划（已归档）](../history/baselines/2026-09-14-local-llm-langchain.md)、[QED-068 计划](../history/baselines/2026-09-14-paper-pipeline-alignment.md)、
 [QED-069 计划](2026-09-14-download-channel-evaluation.md)、[QED-070 台账](2026-09-14-bugfix-ledger.md)、
-[DeepTutor 调研稿](2026-09-21-deeptutor-survey.md)
+[DeepTutor 调研稿（已归档）](../history/baselines/2026-09-21-deeptutor-survey.md)
 归档判定：待关闭时按 [ADR 0009](../history/adr/0009-closed-plan-archival.md) 做 Retain/Delete 两态判定
 
 ## 目标与成功标准
@@ -44,7 +44,7 @@ v1.0 判定「完成」= 下表三主线全部达到交付口径 + E 收口轮�
 
 | 主线 | 承载 | v1.0 交付口径 | 风险/前置 |
 | --- | --- | --- | --- |
-| ① 本地模型接入与编排 | QED-067 | 067-1~5 全交付：网关端到端留痕、LCEL 适配层、声明式配置加载器、领域探索 mock 全链、真实 MCP 只读工具 + 人工冒烟 + 与 domain@v4 的 A/B 对照报告经用户评审 | 067-1 若确认网关不支持 `task/step` 透传，须**立即**向根仓库提 REQ（A 批次内），给根侧留排期窗口；REQ 未回填则 067-5 真实链留痕降级为 `prompt_template` 口径，降级需用户裁决 |
+| ① 本地模型接入与编排 | QED-067 | 067-1~5 全交付：网关端到端留痕、LCEL 适配层、声明式配置加载器、领域探索 mock 全链、真实 MCP 只读工具 + 人工冒烟 + 与 domain@v4 的 A/B 对照报告经用户评审 | 067-1 若确认网关不支持 `task/step` 透传，须**立即**向根仓库提 REQ（A 批次内），给根侧留排期窗口；REQ 未回填则 067-5 真实链留痕降级为 `prompt_template` 口径，降级需用户裁决。**2026-11-01 状态**：QED-067 已关闭——067-1~4 交付、067-5 由 QED-073 W-10/W-14 真实抓取件顶替（用户裁决：与 QED-073 的 Q73-m 冲突以 QED-073 为准，`langchain-core` 退役归 W-12），计划 Retain 归档 |
 | ② 论文探索与下载 | QED-068 | 068-1~5 全交付并收口（检索参数、plan@v2+fallback、schema v2 溯源、8901 任务化、downloader 安全件/重复双报/文档收口）；行为变化 B-1~B-5 全部落设计文档 | 唯一完全自含的主线，先行收口；068-5 落地后须通知根侧更新 8900 透传/8903 消费面（跨项目接口 ②） |
 | ③ 下载链路评估与质量闭环 | QED-069 + QED-070 | 069：细化轮通过评审（含 #4/#7 裁决）→ 找得率/成功率统计口径落地 → 基线采集完成并回填来源评估矩阵 → **REQ-020② 回执根仓库**；070：v1.0 末期条目全部闭环或经用户裁决移交下期 | 基线采集依赖 068-4 收口后的真实下载行为（顺序不可颠倒）；采集有数据窗口期，是 v1.0 时间线上的天然尾项 |
 | 收口轮 E | 全部 | 本期四任务（067~070）按台账关闭；调研稿遗留裁决全部落档；v1.0 末期按根侧 REQ-050/ADR 0010 做文档体系梳理，计划按 ADR 0009 做 Retain/Delete 归档 | 前置 = ①②③ 口径齐 |
@@ -100,6 +100,102 @@ v1.0 判定「完成」= 下表三主线全部达到交付口径 + E 收口轮�
 - 本仓若为承接**新建** `docs/plans/` 专稿，第一步必须同步 `tests/test_documentation.py` 的文档清单白名单，否则文档门禁即红。
 - `meta` 使用守则（随请求一并登记）：不进 `WHERE`、不建函数索引；不放密钥与个人信息；不放跨项目契约字段——
   需要过滤或参与唯一键即为该字段**定档**之时。
+- **2026-11-01 本仓收敛（用户裁＝「拆成两半：形状归根侧、本仓只剩择窗执行」）**：R1~R4／R6 的落地事实与根侧
+  2026-10-23 只读取证一致，本节不复述。**归属口径按本仓 [ADR 0012](../adr/0012-database-design-doc-consolidation.md)
+  与[数据库设计](../architecture/database-design.md) R1／R3 更正**＝`qed_*` 结构所有权归根仓 master，本仓是**受托建表方**；
+  形状变更须先改根仓 master 与接口契约，本仓再随 `db/models.py` 与 `ensure_schema` 落地——本仓只承担「被同步」的落地腿。
+  据此，`QED-080` 行原措辞「形状变更一律走 `src/qed_tracker/db/models.py` ＋ `ensure_schema` 自愈」属**口径倒置**（把落地腿写成了决定权），
+  该行已随批移出长期任务表、改列**普通任务轮**的一次性承接行，剩余只有两件＝① R5 两列摘除的本仓落地腿（须双仓同批，本仓不单方面删列）
+  ② R1~R6 的逐条回执由本仓复核署名重出（现存回执系根侧 2026-10-23 代出、执行身份已披露在案）。长期任务表此后只留守则行与计划指针。
+
+### 承载根仓库 REQ-121（`qt_books` 书级「简介／面向对象」两列，2026-10-23 根侧代登，与 REQ-119 残余并成一枚发函）
+
+| 项 | 值 |
+| --- | --- |
+| 需求方 | QED-Engine 根仓库（REQ-117 W8 书架清单 v2 的 C10 裁决 → 请求稿 REQ-121） |
+| 目标项目 | QED-Tracker（8901） |
+| 接口面 | 本仓私有表 `qt_books` 的书级两列（或其 `meta` 键位替代）＋ 8901 `GET /books` 响应透传（本表原写 `GET /books/{id}` 单数详情在本仓**不存在**，见下「逐条回执」R2 更正）；无端口／协议／`.env`／数据布局变化，根侧不改本仓表与代码 |
+| 评审方 | 用户 |
+| 执行方 | QED-Tracker 会话（`src/qed_tracker/db/models.py` ＋ `ensure_schema` 自愈 ＋ 本仓 `docs/architecture/database-design.md` §5.2 与门禁） |
+| 验收标准 | R1~R5 逐条回执（落地／推后／拒绝 ＋ 排期）并附本仓门禁输出；回执记入根侧请求稿「过程与证据」节，本仓 todo `QED-082` 行随执行推进 |
+
+| ID | 对象 | 请求 | 本仓执行位 | 兼容性 |
+| --- | --- | --- | --- | --- |
+| R1 | `qt_books` | 加书级两列：`intro`（TEXT，学习者视角教材简介，一到三句，非版权页摘要）、`audience`（面向对象，建议与 `qt_knowledge.position` 同值域五档闭集 `beginner`／`intermediate`／`advanced`／`comprehensive`／`elective`）。若按四张共享表 meta 守则主张「试验字段先入 meta」，回执可改判为 `qt_books.meta` 的 `intro`／`audience` 键位并给出键名与值域 | `src/qed_tracker/db/models.py` 的 `qt_books` 声明 | 两档代价悬殊：走 `meta` 键位＝**零 ALTER**（2026-10-23 根侧实读 26 列已含 `meta JSON`）；走加列＝列集不一致触发自愈＝**整表 DROP+CREATE**，连 `qt_books` 全部登记事实与内容身份三列一起清 → 择窗并先备份（[ADR 0006](../adr/0006-database-model-as-schema-rebuild.md)） |
+| R2 | 8901 书目响应 | `GET /books`（含 `GET /books/{id}`）响应透传两列（或 meta 键），字段名 `intro`／`audience` 与 R1 一致 | 其书目端点与 `docs/architecture/api.md` 响应字段清单 | 加法响应字段，不改请求参数；根侧 8900 经 `TrackerClient.list_books()` 原样取行，不做二次加工 |
+| R3 | 存量行回填口径 | 请给回填来源与覆盖范围：按 `af_books.knowledge_id` → `qt_knowledge.intro`／`position` 套级派生（只覆盖已入库 17 本）或逐本人工登记（覆盖 26 本），回执写明是否含尚未进解析侧的 9 本 | 其 `db/knowledge_repository.py` 登记腿或一次性回填脚本（取值与执行方式归本仓自定） | 回填前后根侧显示均不报错（回落链已就位）；回填落地只改根侧读取优先级一处 |
+| R4 | 本仓文档事实源 | `docs/architecture/database-design.md` §5.2「qt_books 详细设计」随步两列（或 meta 键）的语义与值域（根侧请求稿原写 `docs/design/database-schema.md`，该文件在本仓不存在，已按实有路径更正，见根侧 [BUGFIX-038](../../../docs/plans/design-bugfix-log.md)） | 同上文档 | 纯文档登记；根侧不双写本仓台账，落地后同步其 `api-contracts.md` §⑥ 与 `cross-project-contracts.md` §4 |
+| R5 | 回执 | 逐条给出「落地／推后／拒绝」＋排期，落地项附本仓门禁输出 | 本仓会话 | 根侧据此决定其消费面「改读书级列、套级降兜底」批次的起停 |
+
+- **现网取证（根侧 2026-10-23 只读探针，开发库 `qed_test`，零库内写，脚本与输出在根仓库 `tmp/`）**：`qt_books` 无 `intro`／`audience`／面向对象类列；`qt_knowledge` 带 `intro`（165~331 字）与 `position` 五档；`qt_books` 26 行＝17 本已进 `af_books`（17/17 命中教程套，落 10 套）＋ 9 本尚未进解析侧。教材卡现由套级派生，`kt-mathanalysis-3`（4 本）与 `kt-mathanalysis-4`（5 本）**两枚套吃掉 9 本共用两句简介**——习题集、题解与三卷本的卡面显示同一句精读叙述，根侧判定已从「已知妥协（缺字段）」升级为**现网误陈述**；排期仍归本仓，根侧不改判。
+- **同一发函携带的 REQ-119 残余（本仓 `QED-080` 行；根侧 2026-10-23 按 `Partial` 收口）**：REQ-119 的 R1／R2／R3／R4 经只读取证**已落地**（`qed_domain` 15 列、`qed_course` 17 列均含 `meta JSON`，两枚主键库内实测 `varchar(64)` 且注释为「主键，创建后不可改值」，`level`／`scope` 注释为新语义），R6 字面对象达成（其文档 §5.8 已改为「仅交互，不建表」指针形态）。**未做两项**＝① **R5 两列删除**（`qed_domain.path_results` 与 `qed_course.related_targets`，用户 2026-10-18 复裁「都删」）须**双仓同批改面**，逐枚行号清单在根侧归档壳 [REQ-119 承载壳](../../../docs/history/plans/2026-10/2026-10-16-shared-tables-tracker-request.md)「遗留与移交」节（本仓码／文档／测试逐处 ＋ 根侧 `shared_tables.py` 两枚腿共 13 处 ＋ 其 `api-contracts.md:478`／`:490` ＋ 总纲四行），**根侧腿在对方落地前不得先行改**；② 本仓对 R1~R6 的**逐条回执**尚未出，`QED-080` 行仍 `Candidate／待开始`，与 R1~R4 已落地的事实自相矛盾——请随本函一并收敛（回执身份只能由本仓出，根侧不代写、不据此追认）。
+- **同一发函携带的 REQ-128 取消告知（本仓 `QED-078` 行）**：根仓库「`qt_tasks`／`qt_selections` 保留期口径自定」出站请求已于 **2026-10-21 经用户裁决取消**（`Not Applicable`），需求失效依据两条＝① 根侧总纲 §7.9 的裁剪边界与「四类行不可裁剪」已成文，发函无新增约束；② 代码查证推翻原立论前提——`qt_selections` 不是流水表而是**数据源表**，`src/qed_tracker/db/selection_repository.py:183-190` 以全表 `payload.downloads` 派生论文去重集，按行裁剪即误删去重记忆。本仓 `QED-078` 行据此失去需求方，其状态改判（作废／保留备查）归本仓会话，根侧不代改。**本仓处置（2026-11-01）＝作废并移入[完成台账](../trackers/completed.md)**，理由与只读复核证据见该台账行；本仓未自设保留窗、未写清理代码（现网无容量压力，未来若需轮转属人工窗口 D 类，不由台账行承载）。
+- 本仓若为承接**新建** `docs/plans/` 专稿，第一步必须同步 `tests/test_documentation.py` 的文档清单白名单，否则文档门禁即红（本节由根侧代登进**既有**文件，不新建 md，白名单不受影响）。
+- 根侧不代改本仓代码、表结构与本仓台账状态；代登范围原止于本仓 todo `QED-082` 行与本节，执行与逐条回执归本仓会话。
+- **2026-10-23 授权扩面（用户原文＝「可用授权你最小化改动qed-tracker并进行两方的收尾」）**＝根侧 agent 由「只代登文档面」
+  扩到**在本仓做最小化改动并执行两方收尾**。据此本节的 R1／R2／R4 由根侧**代执行**、R3／R5 由根侧**代出回执**，
+  本仓 todo `QED-082` 行随批迁入[完成台账](../trackers/completed.md)；**执行身份披露**＝以上落地与回执**非本仓会话独立出具**，
+  本仓会话复核后可改判（表结构零改动、撤回路径逐条见下）。原「R1 是否收窄为只要 `intro`」的待定项同批由用户复裁＝
+  **收窄落地、`audience` 推后**，故本函 R1 的两列口径按单键收口。
+- **逐条回执（2026-10-23，代执行）**＝**R1 落地（取 meta 键位替代）**：键名 `qt_books.meta.intro`，值域＝学习者视角自由文本
+  （一到三句），成文于 `docs/architecture/database-design.md` §5.2 的 `meta` 行；`audience` **推后**＝值域未定档、不占键位表，
+  面向对象继续读套级 `qt_knowledge.position`。**零 ALTER、零表重建**（走加列则触 `ensure_schema` 自愈整表重建，代价对比见上表 R1 兼容性列）。
+  **R2 落地且现网即成立、本仓零改码**：`GET /api/v1/books` 逐行返回 `QtBook.to_dict()` **全列**，而 `to_dict` 遍历
+  `__table__.columns`（`src/qed_tracker/db/models.py:265-272`）⇒ `meta` 天然在响应内；本批补一枚守护用例锁死该透传。
+  **两点事实更正**＝① 本表 R2 原写的 `GET /books/{id}`（单数详情）在本仓**不存在**（书目读面只有枚举与聚合两条）；
+  ② `GET /knowledge/{id}` 的 `books[]` 聚合响应**不含 `meta`**（其 `books` 行只给 `book_id`／`title`／`holding`／`status`），
+  故根侧读位＝`GET /books` 全列。**R3 口径回执＝判退套级派生批量回填**：把同一句套话复制进 17 行零信息增量，
+  且会把「两枚套吃掉 9 本」的误陈述**固化入库**；逐本登记走本批新增写面 `PATCH /api/v1/books/{book_id}`（按键合并），
+  内容来源＝人工逐本登记或解析侧产出后回写，属内容面工作、不归本承接行。只读探针另证＝现网 `qt_books` **26 行 `meta` 全 NULL**、
+  在册 6 本的 `notes` 亦全空 ⇒ 现无可派生的书级描述源。**R4 落地**＝§5.2 `meta` 行成文键位／值域／写面／读方，
+  `docs/architecture/api.md` 新增 `PATCH /api/v1/books/{book_id}` 端点索引行与六要素节；**全量 md 等值白名单未触**＝零新建文档。
+  **R5**＝本条即逐条回执正文，门禁输出＝`pytest tests -q` **676 passed／1 skipped** ＋ `ruff check src tests` All checks passed
+  （本批前基线 675 passed／1 skipped／0 failed，＋1＝新增守护用例）。
+- **本仓侧改动清单（六枚文件，零新建文件、零 DDL、零 git 操作）**＝源码 2＝`db/knowledge_repository.py` 新增
+  `update_book_meta()`（按键合并 `{**(row.meta or {}), **meta}`，不清已存键）＋ `api/main.py` 新增 `PATCH /api/v1/books/{book_id}`
+  （只认 `meta`、非对象或缺省 422、未知书行 404 `BOOK_NOT_FOUND`）；测试 2＝`tests/test_book_api.py` 新增合并／透传／错误面用例
+  ＋模块 docstring 覆盖行随步、`tests/test_data_layout.py` 一处**守护判据收窄**（原判据「src/ 不出现带引号 `"meta"` 字面量」
+  把本批合法 JSON 键访问扫中，收窄到岛的路径构件，`"resources"` 判据原样保留，变异验证＝岛路径仍判红）；文档 2＝上列两处。
+- **本仓可复核改判的撤回路径**＝① 删 `api/main.py` 该 handler ＋ `knowledge_repository.py::update_book_meta` ＋
+  `test_book_api.py` 该用例即回原行为；② 把 `test_data_layout.py` 的判据按 2026-10-23 前原样贴回即恢复严格形态
+  （届时 `PATCH` 端点需改写措辞以避免岛字面量误伤）。撤回后本仓门禁应回到 675 passed／1 skipped／0 failed 基线。
+- **取证边界**＝8901 本轮未运行（`netstat` 无监听、HTTP 连接被拒 10061），故透传取证取**源码级＋本仓用例级**，
+  **未做真机 HTTP 取证**；下次起服务后一条 `GET /api/v1/books` 即可复核响应含 `meta`。
+
+### 承载根仓库 DEFECT-024（领域读面补 `scope`，2026-10-25 根侧代登）
+
+| 项 | 值 |
+| --- | --- |
+| 需求方 | QED-Engine 根仓库（现网缺陷 DEFECT-024 的**乙案**腿；用户 2026-10-25 裁决原文＝「乙案要做；DEFECT-024 做todo在普通任务轮种」） |
+| 目标项目 | QED-Tracker（8901） |
+| 接口面 | 本仓 `src/qed_tracker/api/main.py` 的 `_domain_view()` 领域层载荷补 `scope` 一键 ⇒ 同时影响 `GET /courses`、`GET /courses/{domain_id}`、`GET /domains/{domain_id}`（数据库回退分支）三枚读面的响应字段清单；**零 ALTER、零迁移、零库内写、无端口／协议／`.env`／数据布局变化**（`qed_domain.scope` 列在册且写面已接受该字段）；根侧不改本仓代码与表 |
+| 评审方 | 用户 |
+| 执行方 | QED-Tracker 会话（`api/main.py` 的 `_domain_view` ＋ 其 `docs/architecture/api.md` 响应字段清单与范例 ＋ 本仓门禁；若本仓有以响应键集合为判据的用例需同批随步） |
+| 验收标准 | R1~R3 逐条回执（落地／推后／拒绝 ＋ 排期）并附本仓门禁输出；回执记入根侧 todo `DEFECT-024` 行与其[普通任务轮壳](../../../docs/plans/2026-09-29-ordinary-tasks-round.md)「过程与证据」节，本仓 todo `QED-083` 行随执行推进 |
+
+| ID | 对象 | 请求 | 本仓执行位 | 兼容性 |
+| --- | --- | --- | --- | --- |
+| R1 | `_domain_view()` 的领域层载荷 | 在返回字典补 `"scope": domain.scope` 一键（同文件 `_domain_view_flat()` 已有该键，本请求只是让「课程体系视图」与「扁平视图」两枚领域载荷同形） | `src/qed_tracker/api/main.py:784-809`，三处复用点＝`:818` 的 `GET /courses`、`:833` 与 `:842` 的 `GET /courses/{domain_id}`、`:893` 的 `GET /domains/{domain_id}` 数据库回退 | 加法响应字段，不改请求参数、不改列、不改数据；一处补齐即覆盖三枚读面，并消掉 `GET /domains/{domain_id}` 的分支不一致（`:882` 的 `json_file` 分支有 `scope`、`:893` 的数据库分支没有） |
+| R2 | 本仓文档事实源 | `docs/architecture/api.md` 随步＝`GET /api/v1/courses` 的领域层字段清单（现 `:156-159`）与范例（`:161-187`）加 `scope`；并更正 `:270` 的「字段同 `GET /api/v1/courses` 单领域视图，无 `scope`」明文——补齐后该句即成事实错 | 同上文档 | 纯文档随步；根侧不双写本仓文档，落地后同步其 `api-contracts.md` §③ 与 `cross-project-contracts.md` §4 |
+| R3 | 回执 | 逐条给出「落地／推后／拒绝」＋排期，落地项附本仓门禁输出 | 本仓会话 | 根侧据此决定其 8903「由 `GET /domains` 补齐缺键行」那条腿的退役窗口（该腿设计为对方一旦补齐即自动让位、根侧零改码） |
+
+- **现网取证（根侧 2026-10-24／10-25 只读探针，开发库 `qed_test`，零库内写）**：`qed_domain` 的 `math-advanced` 行 `scope` 有 **185 字符**正文（数据完好，属**读面不全**非数据丢失）；`GET /api/v1/courses` 领域层实测键集合＝`classic_tracks／courses／description／domain_id／exploration_stage／level／path_results／stages`，**无 `scope`**；直连 8901 与经 8900 各取一次得同一份 8,916 B 响应 ⇒ 根侧未过滤，缺字段发生在对方载荷面。
+- **后果与根侧现状**＝8903 文档下载管理「编辑领域知识」弹窗的「学科知识」初值取不到 ⇒ 落空串 ⇒ 保存即以空串经 8900 透传、在本仓 `db/knowledge_repository.py:300` 的 `if scope is not None: row.scope = scope` 处把用户正文清成空串。根侧**甲腿已先行落地**（补读 `GET /domains`、只填缺键行、`undefined` 不进提交体），现网故障面已消，判据正本见根侧 [BUGFIX-039](../../../docs/plans/design-bugfix-log.md)；本函是**源头补齐**，不阻塞现网，也不替本仓定其它口径。
+- **立论形状＝读写不对称**：写面 `PATCH /api/v1/domains/{domain_id}` 收 `scope`（其 `api.md:240-241`）、`GET /api/v1/domains` 扁平视图回 `scope`（`main.py:853`）、`GET /domains/{domain_id}` 的 `json_file` 分支回 `scope`（`:882`），而 `_domain_view` 的三枚复用读面不回 ⇒ 同一字段「写得进、读不回」。故 R1 属**兑现既有承诺**，不新增契约面。
+- 本仓若为承接**新建** `docs/plans/` 专稿，第一步必须同步 `tests/test_documentation.py` 的文档清单白名单，否则文档门禁即红（本节由根侧代登进**既有**文件，不新建 md，白名单不受影响）。
+- 根侧不代改本仓代码与本仓台账状态：代登范围止于本仓 todo `QED-083` 行与本节，执行、排期与逐条回执归本仓会话（本轮授权原文＝「乙案要做」＝对**发函与代登文档面**的授权，**不含**在本仓改码）。
+
+## DEFECT-024 逐条回执（2026-11-01，本仓执行）
+
+| 条 | 回执 | 本仓执行与证据 |
+| --- | --- | --- |
+| R1 | **落地** | `src/qed_tracker/api/main.py:797` 的 `_domain_view()` 领域层载荷补 `"scope": domain.scope` 一键，一处补齐即覆盖三枚读面（`GET /courses`、`GET /courses/{domain_id}`、`GET /domains/{domain_id}` 数据库回退分支），并消掉 `:889` 的 `json_file` 分支与数据库分支的键集合不一致。新增两枚守护＝`tests/test_knowledge_api.py::test_domain_scope_read_back_by_all_three_domain_faces`（三枚读面同值）与 `::test_courses_domain_payload_shape_matches_flat_view`（扁平视图键集合 ⊆ 课程体系视图键集合，唯一允许差集为 `courses`）。红态取证＝`KeyError: 'scope'` 与差集点名 `['scope']`，先红后绿 |
+| R2 | **落地** | `docs/architecture/api.md` 三处随步＝`GET /api/v1/courses` 领域层字段清单补 `scope`、范例 JSON 补 `"scope": "学科知识边界说明"`、`GET /api/v1/domains/{domain_id}` 的「字段同 `GET /api/v1/courses` 单领域视图，无 `scope`」明文更正为同形并挂守护名。`PATCH /api/v1/domains/{domain_id}` 的请求字段清单原已含 `scope`（写面本就收），未动 |
+| R3 | **落地（本条即逐条回执正文）** | 门禁（cwd＝本仓、解释器 `D:/software/anaconda3/envs/QED_env/python.exe`、串行跑）＝全量 `pytest tests -q` **790 passed / 1 skipped**、`ruff check src tests scripts` All checks passed!、`qed-tracker --version` 0.5.0、`--json catalog list` `["math-qe"]`、`pytest tests/test_documentation.py -q` **9 passed**。**零 ALTER／零迁移／零库内写／零真实数据根读写** |
+
+- **根侧随步交付（归根侧会话，本仓不代改根仓文件）**＝请据本回执在其 todo `DEFECT-024` 行与其[普通任务轮壳](../../../docs/plans/2026-09-29-ordinary-tasks-round.md)「过程与证据」节录入 S2（8901 `GET /courses` 领域层键集合含 `scope` 且与 `GET /domains` 同值）与 S3（补齐腿自动让位、`domainFields` 用例保持绿），并同步其 `api-contracts.md` §③ 与 `cross-project-contracts.md` §4 的字段清单。S4（三处领域表单真机读数为非空 `scope` 初值且保存一次不覆写库内正文）属写侧点击，须人工发令。
+- **台账处置（用户 2026-11-01 裁）**＝本行不属长期任务；`QED-083` 行随批移入[完成台账](../trackers/completed.md)，长期任务表只留守则行与计划指针。
+- **排序注记**＝同一枚 `_domain_view()` 的 `:800` `path_results` 与 `:810` `related_targets` 正是 REQ-119 R5 的摘除对象。若双仓同批窗口临近，宜与 R5 并批（同一段响应载荷、同一段 `api.md`、一次门禁）；本批只做加法、未连带摘列。
 
 ### 承载根仓库 REQ-124（技能正本治理承接，2026-10-18 根侧代登）
 
@@ -125,6 +221,10 @@ v1.0 判定「完成」= 下表三主线全部达到交付口径 + E 收口轮�
   （本节由根侧代登进**既有**文件，不新建 md，白名单不受影响）。
 - 根侧不代改本仓技能文件与本仓 `.gitignore`；代登范围止于本仓 todo `QED-081` 行与本节，执行与门禁归本仓会话。
   （2026-10-20 更新：用户明示放行根侧直接操作本仓文件，本条随之改判，执行与本仓门禁见下节「REQ-124 逐条回执」。）
+- **2026-11-01 台账收敛（用户裁＝「技能可以确认是长期任务，措辞再整理」）**：R1~R3 已随 `067d5b9` 落地并入库，
+  本承接行不再占用在办面。`QED-081` 行改写为**长期守则行**（四条＝正本保持入库不退化／`description` 值长 ≤200 且保留主触发词／
+  与根仓库同名四件套骨架相同且差异只落三类允许项／正文与 `description` 端无关），逐条落地证据留在上节「REQ-124 逐条回执」，
+  表内不留正文——长期任务表此后只留守则与指向本节计划行的指针。
 
 ## REQ-124 逐条回执（2026-10-20，本仓执行）
 
@@ -159,7 +259,7 @@ v1.0 判定「完成」= 下表三主线全部达到交付口径 + E 收口轮�
 
 ## 待裁决项（集中登记，批次 0 一次裁决）
 
-来自 [DeepTutor 调研稿 §7](2026-09-21-deeptutor-survey.md)：
+来自 [DeepTutor 调研稿 §7（已归档）](../history/baselines/2026-09-21-deeptutor-survey.md)：
 
 1. 落点 #4（same_content/same_name 重复双报）/#7（staging→manifest-last 原子入库）：
    并入 QED-069 评估，还是仅存档观察？（#3/#5 已并入 068-4）

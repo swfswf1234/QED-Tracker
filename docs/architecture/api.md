@@ -70,16 +70,17 @@ QED-Tracker 通过 FastAPI 提供 HTTP 服务（默认端口 8901），前缀 `/
 | `PATCH /api/v1/knowledge/{id}` | 双轨[手动] | 同步 | - | 更新教程 |
 | `DELETE /api/v1/knowledge/{id}` | 双轨[手动] | 同步 | - | 删除教程 |
 | `POST /api/v1/books` | 双轨[手动] | 同步 | - | 书库化创建 |
+| `PATCH /api/v1/books/{id}` | 双轨[手动] | 同步 | - | 书级扩展槽更新（仅 `meta`，按键合并） |
 | `POST /api/v1/books/{id}/sources` | 双轨[手动] | 同步 | - | 添加渠道记录 |
 | `POST /api/v1/books/{id}/register` | 双轨[手动] | 同步 | - | 原地登记已有 PDF（含内容身份三列） |
 | `POST /api/v1/books/{id}/import` | 双轨[手动] | 同步 | - | 人工导入 PDF |
 | `POST /api/v1/domains/{id}/apply-results` | 双轨[手动] | 同步 | - | 确认领域探索结果 |
 | `POST /api/v1/courses/{id}/apply-results` | 双轨[手动] | 同步 | - | 确认课程探索结果 |
-| `POST /api/v1/prompt-explores/dry-run` | 双轨[自动] | 同步 | Yes | 领域探索评估（domain@v4） |
-| `POST /api/v1/courses/{id}/prompt-explores/dry-run` | 双轨[自动] | 同步 | Yes | 课程探索评估（tutorials@v2） |
+| `POST /api/v1/prompt-explores/dry-run` | 双轨[自动] | 同步 | Yes | 领域探索评估（domain@v9） |
+| `POST /api/v1/courses/{id}/prompt-explores/dry-run` | 双轨[自动] | 同步 | Yes | 课程探索评估（五步链 nominations@v4 → tutorials@v5） |
 | `POST /api/v1/domains/{id}/confirm` | 混合（手动触发→异步 LLM） | 同步触发 | 条件 | domains.json 含 courses 时同步写 courses.json（待确认，无 LLM）；否则异步提交 courses@v8 |
-| `POST /api/v1/domains/{id}/re-explore` | 双轨[自动] | 202 异步 | Yes | 重置领域探索（domain@v4） |
-| `POST /api/v1/courses/{id}/re-explore` | 双轨[自动] | 202 异步 | Yes | 重置课程探索（tutorials@v2） |
+| `POST /api/v1/domains/{id}/re-explore` | 双轨[自动] | 202 异步 | Yes | 重置领域探索（domain@v9） |
+| `POST /api/v1/courses/{id}/re-explore` | 双轨[自动] | 202 异步 | Yes | 重置课程探索（五步链 nominations@v4 → tutorials@v5） |
 | `POST /api/v1/knowledge/{id}/fetch` | 双轨[自动] | 202 异步 | Yes | 教程级批量取书 |
 | `POST /api/v1/books/{id}/fetch` | 双轨[自动] | 202 异步 | Yes | 书级自动取书 |
 | `POST /api/v1/books/{id}/start` | 双轨[手动] | 同步 | - | 开始下载（decided→downloading） |
@@ -153,7 +154,7 @@ QED-Tracker 通过 FastAPI 提供 HTTP 服务（默认端口 8901），前缀 `/
   sort_order 有序，无加工直接透出）。
 - **输入：** 无。
 - **输出：** 200 `CourseDomain[]` — 每个领域含
-  `domain_id / name / description / level / classic_tracks / exploration_stage / path_results / stages`
+  `domain_id / name / description / level / scope / classic_tracks / exploration_stage / path_results / stages`
   与 `courses[]`（每门：`course_id / name / aliases / track / stage / prerequisites /
   related_targets / description / exploration_stage`；审计列不透出）。
 - **范例：**
@@ -164,6 +165,7 @@ QED-Tracker 通过 FastAPI 提供 HTTP 服务（默认端口 8901），前缀 `/
       "name": "数学",
       "description": "学科介绍",
       "level": "本科-硕士",
+      "scope": "学科知识边界说明",
       "classic_tracks": [{"name": "分析学", "summary": "..."}],
       "exploration_stage": "未开始",
       "path_results": null,
@@ -266,7 +268,8 @@ QED-Tracker 通过 FastAPI 提供 HTTP 服务（默认端口 8901），前缀 `/
 - **输出：** 200 领域字典 + `courses[]`；`已生成` 且 `raw/{domain_id}/domains.json` 存在时，
   name/description/stages/level/scope/classic_tracks/courses 以 JSON 文件为准并附
   `source: "json_file"`，`exploration_stage` 仍取自数据库；文件缺失时回退数据库视图
-  （字段同 `GET /api/v1/courses` 单领域视图，无 `scope`）。404 `DOMAIN_NOT_FOUND`。
+  （字段同 `GET /api/v1/courses` 单领域视图，含 `scope`；两枚领域载荷键集合同形由
+  `tests/test_knowledge_api.py` 守护）。404 `DOMAIN_NOT_FOUND`。
 - **范例：**
   ```json
   // 响应 200（已生成 + domains.json 存在）
@@ -429,7 +432,7 @@ QED-Tracker 通过 FastAPI 提供 HTTP 服务（默认端口 8901），前缀 `/
 ### `POST /api/v1/prompt-explores/dry-run`
 
 - **描述：** 领域知识探索**评估模式**（同步执行，非 202）：不入任务队列；不写任何表，唯一
-  痕迹是 `qed_llm_calls` 的 LLM 日志（模板 domain-explore/`domain@v4` 单步管线）。
+  痕迹是 `qed_llm_calls` 的 LLM 日志（模板 domain-explore/`domain@v9` 单步管线）。
   只预览领域结构（classic_tracks/stages/level），不生成课程列表；courses@v8
   在 confirm-domain 后由后台异步任务执行。
 - **输入：** 请求体：
@@ -461,7 +464,7 @@ QED-Tracker 通过 FastAPI 提供 HTTP 服务（默认端口 8901），前缀 `/
       "courses": null
     },
     "calls": [
-      {"step": "domain", "template_id": "domain-explore/domain@v4", "duration_ms": 39900}
+      {"step": "domain", "template_id": "domain-explore/domain@v9", "duration_ms": 39900}
     ]
   }
   ```
@@ -471,14 +474,20 @@ QED-Tracker 通过 FastAPI 提供 HTTP 服务（默认端口 8901），前缀 `/
 
 ### `POST /api/v1/courses/{course_id}/prompt-explores/dry-run`
 
-- **描述：** 课程教材探索 dry-run（QED-047 A1）：同步单步 tutorials@v2，不写任何表
-  （qt_* 与 qed_* 均不写），唯一痕迹是 qed_llm_calls；与领域 dry-run 对称（校验序
-  mode→key→404→管线）。课程行从 qed_course 实读（course_id 透传给管线，含
+- **描述：** 课程教材探索 dry-run（QED-047 A1 / QED-084）：同步跑五步链——① `nominations@v4`
+  按教程成组提名（教材 1~3 册 + 可选习题侧；首轮 2~6 套、补提名轮 1~6 套；教材册可声明
+  `exercises_included`，核验后该行 roles 落 `textbook + exercises`，该套 `exercise_ref`
+  可为 null）→ ② `build_pool`
+  书名+作者+语言逐本核验（OpenLibrary / Internet Archive）→ ③ `assess_shape` 判形
+  （入门档 / 全面档 / 习题侧）→ ④ 缺口回灌补提名（至多 2 轮）→ ⑤ `tutorials@v5` 整理成
+  2~4 套；不写任何表（qt_* 与 qed_* 均不写），唯一痕迹是 qed_llm_calls；与领域 dry-run
+  对称（校验序 mode→key→404→管线）。课程行从 qed_course 实读（course_id 透传给管线，含
   description/aliases/stage/prerequisites）。
 - **输入：** 路径参数 `course_id`；请求体可选 `mode`（direct/text/doc，默认 direct）、
   `ref_text`（mode=text 必填）、`ref_doc_path`（mode=doc 必填）。
-- **输出：** 200 `{"dry_run": true, "report": {...推荐套列表...}, "calls": [...]}`；
-  400 `INVALID_PARAMS`；404 `COURSE_NOT_FOUND`；409 `LLM_UNAVAILABLE`；502 管线错误透传。
+- **输出：** 200 `{"dry_run": true, "report": {course, tutorials, evidence}, "calls": [...]}`；
+  400 `INVALID_PARAMS`；404 `COURSE_NOT_FOUND`；409 `LLM_UNAVAILABLE`；502 管线错误透传
+  （核验集为空时 `code=POOL_EMPTY`）。
 - **范例：**
   ```json
   // 请求
@@ -490,22 +499,49 @@ QED-Tracker 通过 FastAPI 提供 HTTP 服务（默认端口 8901），前缀 `/
     "report": {
       "course": {"course_id": "math_analysis", "name": "数学分析"},
       "tutorials": [
-        {"set_no": "1", "name": "教程1：作者《书名》", "position": "beginner", "intro": "…六要素简介…",
-         "textbook_ref": [{"title": "书名", "part": "", "authors": [{"name": "作者", "role": "author"}], "publisher": "出版社", "edition": "第3版", "year": 2006, "language": "zh", "roles": ["textbook"]}],
-         "exercise_ref": null, "parallel_ref": null}
-      ]
+        {"proposal_id": "pp_1a2b3c4d5e6f", "set_no": "1",
+         "name": "教程1：Rudin《Principles of Mathematical Analysis》",
+         "position": "comprehensive", "intro": "…100~200 字中文说明…",
+         "textbook_ref": [{"title": "Principles of Mathematical Analysis", "part": "全本",
+           "authors": [{"name": "Rudin", "role": "author"}], "publisher": "McGraw-Hill",
+           "edition": "3rd", "year": 1976, "language": "en", "roles": ["textbook"],
+           "basis": {"provider": "open_library", "provider_id": "OL…W",
+                     "url": "https://openlibrary.org/…",
+                     "verified_title": "Principles of Mathematical Analysis", "verified_language": "en"}}],
+         "exercise_ref": [{"title": "…", "roles": ["solutions"], "basis": {"…": "…"}}],
+         "parallel_ref": null}
+      ],
+      "evidence": {
+        "nominated_tutorials": 4, "nominated_books": 8, "rounds": 2,
+        "shape": {"sufficient": true, "missing_tiers": [], "missing_roles": [], "soft_gaps": []},
+        "verified": [{"line_id": "T1-B1", "tutorial_no": "1", "side": "textbook",
+                      "tier": "comprehensive", "title": "…", "original_title": "…",
+                      "roles": ["textbook"], "provider": "open_library", "provider_id": "OL…W",
+                      "page_url": "https://openlibrary.org/…", "…": "…"}],
+        "missing": [{"line_id": "T3-E", "tutorial_no": "3", "side": "exercise",
+                      "original_title": "…", "reason": "无命中"}],
+        "provider_calls": [{"line_id": "T1-B1", "provider": "open_library", "query": "…",
+                            "hits": 6, "kept": 1, "elapsed_ms": 1400}]
+      }
     },
-    "calls": [{"step": "tutorials", "template_id": "course-explore/tutorials@v2", "duration_ms": 45000}]
+    "calls": [
+      {"step": "nominations", "template_id": "course-explore/nominations@v4", "duration_ms": 61000},
+      {"step": "nominations", "template_id": "course-explore/nominations@v4", "duration_ms": 58000},
+      {"step": "tutorials", "template_id": "course-explore/tutorials@v5", "duration_ms": 72000}
+    ]
   }
   ```
 - **解释：** `report.tutorials` 即采纳端点 `POST /courses/{course_id}/knowledge` 的
-  `tutorials` 输入结构（审阅后可直传采纳）；8901 离线时本端点不可达——采纳步骤依赖本端点
-  产物，根仓库探索会话挂起等待（X3 确认）；课程探索状态（exploration_stage）由 8900 经
-  `PATCH /courses/{id}` 推进（REQ-077 D3=B），本端点自身不写。
+  `tutorials` 输入结构（审阅后可直传采纳）；每条 ref 附 `basis` 五字段
+  （`provider`/`provider_id`/`url`/`verified_title`/`verified_language`），由核验池回填，
+  可逐条回查信源。`report.evidence` 是核验账：`verified` 为池内逐行事实、`missing` 为未过
+  核验的提名及原因、`provider_calls` 为逐次检索留痕，供审阅与人工抽查。8901 离线时本端点
+  不可达——采纳步骤依赖本端点产物，根仓库探索会话挂起等待（X3 确认）；课程探索状态
+  （exploration_stage）由 8900 经 `PATCH /courses/{id}` 推进（REQ-077 D3=B），本端点自身不写。
 
 ### `POST /api/v1/courses/{course_id}/knowledge`
 
-- **描述：** 采纳推荐建教程（QED-047 A2，201）：tutorials@v2 输出格式，每套建 **draft**
+- **描述：** 采纳推荐建教程（QED-047 A2，201）：tutorials@v5 输出格式，每套建 **draft**
   qt_knowledge 行并预填 `set_no/name/position/intro/textbook_ref/exercise_ref/parallel_ref`；
   经 textbook_ref/exercise_ref 建 `status=decided` 书行、parallel_ref 建 `status=parallel`
   书行并回填 `book_id`。
@@ -516,14 +552,14 @@ QED-Tracker 通过 FastAPI 提供 HTTP 服务（默认端口 8901），前缀 `/
   | tutorials | object[] | 是 | 采纳的推荐套子集（1~6 套），结构同课程 dry-run 的 tutorials[i] |
   | source | string | 否 | `explore`（默认，自动探索采纳）/ `manual`（人工录入），仅作来源标记 |
 
-  每套校验：set_no 非空 ≤4 / name 非空 ≤128 / position 五档 / intro ≥120 字 /
+  每套校验：set_no 非空 ≤4 / name 非空 ≤128 / position 五档 / intro ≥100 字 /
   textbook_ref 非空数组 / exercise_ref、parallel_ref 为 null 或数组。
 - **输出：** 201 `{"created": [{"knowledge_id", "set_no", "name", "status": "draft", "existing": false}]}`；
   404 `COURSE_NOT_FOUND`；409 `SET_NO_CONFLICT`；422 `INVALID_PARAMS`。
 - **范例：**
   ```json
   // 请求
-  {"source": "manual", "tutorials": [{"set_no": "1", "name": "教程1：比廷杰《微积分及其应用》", "position": "beginner", "intro": "…120 字以上…", "textbook_ref": [{"title": "微积分及其应用", "part": "", "authors": [{"name": "比廷杰", "role": "author"}], "publisher": "高等教育出版社", "edition": "", "year": 2006, "language": "zh", "roles": ["textbook"]}], "exercise_ref": null, "parallel_ref": null}]}
+  {"source": "manual", "tutorials": [{"set_no": "1", "name": "教程1：比廷杰《微积分及其应用》", "position": "beginner", "intro": "…100 字以上…", "textbook_ref": [{"title": "微积分及其应用", "part": "", "authors": [{"name": "比廷杰", "role": "author"}], "publisher": "高等教育出版社", "edition": "", "year": 2006, "language": "zh", "roles": ["textbook"]}], "exercise_ref": null, "parallel_ref": null}]}
 
   // 响应 201
   {"created": [{"knowledge_id": "kt-mathanalysis-1", "set_no": "1", "name": "教程1：比廷杰《微积分及其应用》", "status": "draft", "existing": false}]}
@@ -814,6 +850,28 @@ QED-Tracker 通过 FastAPI 提供 HTTP 服务（默认端口 8901），前缀 `/
   `kind=paper` 行由论文探索 `adopt` 建（068-6b，B 步），A 步落地时库内暂无 paper 行属正常。
   教程归属仍由 `qt_knowledge` 的 refs 数组承载（`qt_books` 无 `knowledge_id` 列），
   故 `kind=paper` 即发现论文，与教程附属资料不混列。
+
+### `PATCH /api/v1/books/{book_id}`
+
+- **描述：** 书级扩展槽（`meta`）更新，**只接受 `meta` 且按键合并**——承接根仓库 `REQ-121`
+  收窄后的键位约定：书级简介＝`meta.intro`。其余书目事实列不经本端点改写。
+- **输入：** 路径参数 `book_id`；请求体：
+
+  | 字段 | 类型 | 必填 | 说明 |
+  |---|---|---|---|
+  | meta | object | 是 | 扩展槽对象；与已存键**合并**（同名键覆盖、未提交键保留），非对象或缺省 422 |
+  | meta.intro | string | 否 | 书级简介（学习者视角一到三句，自由文本）；消费方＝根仓 8900 `POST /learn/courses/sync` 的 `books[].intro` |
+
+- **输出：** 200 更新后的书行 `to_dict()` 全列；404 `BOOK_NOT_FOUND`（书行不存在）；
+  422 `INVALID_PARAMS`（`meta` 缺省或不是对象）。
+- **范例：**
+  ```json
+  {"meta": {"intro": "单变量到多元递进，前三章配图解。"}}
+  ```
+- **解释：** 走 `meta` 而非加两列＝**零 ALTER**，不触发自愈整表重建（[ADR 0006](../adr/0006-database-model-as-schema-rebuild.md)
+  「模型即 schema」列集不一致即 DROP+CREATE）；键位与「定档后升实体列并清对应键」同源于
+  REQ-118/QED-076（守则 R7 见[数据库设计](database-design.md)）。读面不另开端点——
+  `GET /api/v1/books` 的 `to_dict()` 全列已透传 `meta`。
 
 ### `GET /api/v1/books/{book_id}/sources`
 

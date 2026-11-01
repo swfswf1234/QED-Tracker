@@ -275,7 +275,7 @@ CREATE TABLE IF NOT EXISTS qt_knowledge (
 | `page_count` | INT | – | 可空 | PDF 页数（内容身份；verify 三项比较之一） |
 | `priority` | INT | IDX | 可空 | 补书优先级：0=P0/1=P1/2=P2/NULL（R6 人工运营，LLM 不输出） |
 | `notes` | TEXT | – | 可空 | 备注（人读散文） |
-| `meta` | JSON | – | 可空 | 扩展槽（R7，机读） |
+| `meta` | JSON | – | 可空 | 扩展槽（R7，机读）。**在册键位 `intro`**＝书级简介（学习者视角一到三句、自由文本；承接根仓库 REQ-121 收窄裁决，2026-10-23 定档），写面＝`PATCH /api/v1/books/{id}`（按键合并），读方＝根仓 8900 书架 sync（书级优先、缺失回落套级 `qt_knowledge.intro`）；`audience`（面向对象）**推后**，值域未定档前继续读套级 `position` |
 | `domain_id` | VARCHAR(64) | IDX | NOT NULL，默认 `""` | 所属领域（逻辑引用，宽度对齐 64） |
 | `course_id` | VARCHAR(64) | IDX | NOT NULL，默认 `""` | 落位课程：空串=领域级；论文 pick 逐条落位（教程归属不用本列，仍由 refs 承载） |
 | `created_at`/`updated_at` | DATETIME | – | NOT NULL | 创建/最后更新时间（UTC） |
@@ -375,7 +375,7 @@ CREATE TABLE IF NOT EXISTS qt_sources (
 ```
 
 > `book_id` 宽度 VARCHAR(100) 与 `qt_books.book_id` VARCHAR(32) 不匹配（FK 兼容历史遗留，
-> 见第七章「库内现状」）；百炼/LLM 的判断不写资源事实，只落本表 `note` 留痕与 `qed_llm_calls`
+> 见第七章「库内现状」）；模型链路/LLM 的判断不写资源事实，只落本表 `note` 留痕与 `qed_llm_calls`
 > 审计（AGENTS.md 强制约束）。
 
 ### 5.4 qt_tasks（后台任务表 · 正本）
@@ -458,7 +458,7 @@ CREATE TABLE IF NOT EXISTS qed_domain (
   domain_id VARCHAR(64) NOT NULL COMMENT '领域标识（主键，创建后不可改值）',
   name VARCHAR(100) NOT NULL COMMENT '领域名称',
   description TEXT NOT NULL COMMENT '学科介绍',
-  level VARCHAR(50) NOT NULL COMMENT '默认学习层级（如 本科；管线 domain@v4 输出）',
+  level VARCHAR(50) NOT NULL COMMENT '默认学习层级（如 本科；管线 domain@v9 输出）',
   scope TEXT NOT NULL COMMENT '学科知识边界描述（当前管线不输出，恒空）',
   exploration_stage VARCHAR(20) NOT NULL COMMENT '流程状态',
   classic_tracks JSON NOT NULL COMMENT '课程方向',

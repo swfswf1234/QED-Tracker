@@ -352,6 +352,22 @@ def test_courses_view_exposes_exploration_stage_and_path_results(client):
     assert body["exploration_stage"] == "已完成"
 
 
+def test_domain_scope_read_back_by_all_three_domain_faces(client):
+    """读写对称（承接 DEFECT-024 乙案）：写面收 `scope`，三枚领域读面必须同值读回。"""
+    client.patch("/api/v1/domains/math", json={"scope": "只到本科的分析学边界"})
+    for path in ("/api/v1/courses", "/api/v1/courses/math", "/api/v1/domains/math"):
+        body = client.get(path).json()
+        assert (body[0] if isinstance(body, list) else body)["scope"] == "只到本科的分析学边界", path
+
+
+def test_courses_domain_payload_shape_matches_flat_view(client):
+    """同形守护：课程体系视图的领域载荷须覆盖扁平视图全部键，唯一允许差集是 `courses`。"""
+    flat = client.get("/api/v1/domains").json()[0]
+    view = client.get("/api/v1/courses").json()[0]
+    assert set(flat) <= set(view), sorted(set(flat) - set(view))
+    assert set(view) - set(flat) == {"courses"}
+
+
 def test_create_domain_rejects_invalid_domain_id(client):
     resp = client.post("/api/v1/domains", json={"name": "Chemistry", "domain_id": "invalid id!"})
     assert resp.status_code == 422
