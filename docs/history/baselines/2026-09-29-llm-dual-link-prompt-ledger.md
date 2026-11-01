@@ -1,9 +1,9 @@
 # LLM 双链路口径与 prompt 资产台账（llm-dual-link-prompt-ledger）
 
-状态：Draft（2026-09-29 用户改判后新建，待用户评审；评审通过后第 3、4 节的口径晋升进 `docs/design/`）
-复核口径：第 2、5 节于 2026-09-29 **按工作树实况二次复核**（同日并行会话曾落地 QED-072 W-8 步骤 4 把论文模型面删净，随即又整体撤回，见 2.4）；本文件登记实况，不登记 072 计划的应然描述。
+状态：Historical（2026-11-01 用户裁决收尾关闭：W-0/W-1/W-2/W-4 已交付，DL-1~DL-6 口径成文并同步进 `AGENTS.md` 与设计/架构文档；W-3 双跑与 W-5 根侧 REQ 转 QED-072-A；结果见[完成台账](../../trackers/completed.md)）
+复核口径：第 2、5 节于 2026-09-29 **按工作树实况二次复核**（同日并行会话曾落地 QED-072 W-8 步骤 4 把论文模型面删净，随即又整体撤回，见 2.4）；本文件登记实况，不登记 072 计划的应然描述。第 5 节台账已于 2026-11-01 按当时工作树重取。
 任务类型：Plan
-最后更新：2026-09-30
+最后更新：2026-11-01
 需求方：用户（2026-09-29 裁决：当前阶段用本地模型做优化，API 链路（含百炼）作**备用与对比**，
 两条链路都保持可用；**v1.0 及之前版本默认只使用本地模型**）
 目标项目：QED-Tracker
@@ -11,12 +11,12 @@
 关联 Tracker：QED-074（本计划）；取代 [QED-072](2026-09-28-bailian-retire-local-only.md) 的
 D-1/D-3「完全屏蔽百炼、通路唯一」与 D-7「论文两条内联 prompt 直接删除」；
 关联 QED-073（探索链本地化）、QED-067（本地模型 + 编排）、QED-068（论文链路）
-关联设计：[论文发现设计](../design/paper-discovery.md)、[服务管理中心设计](../design/service-management.md)、
-[主线路径设计](../design/main-line-curriculum.md)、[探索链设计](../design/exploration-pipeline.md)、
-[数据库设计](../architecture/database-design.md)（`qed_llm_calls` 留痕面）、
-[模块映射](../architecture/code-map.md)
-关联 ADR：[ADR 0003 暂定设计落点](../history/adr/0003-pending-design-location.md)、
-[ADR 0009 关闭计划归档](../history/adr/0009-closed-plan-archival.md)
+关联设计：[论文发现设计](../../design/paper-discovery.md)、[服务管理中心设计](../../design/service-management.md)、
+[主线路径设计](../../design/main-line-curriculum.md)、[探索链设计](../../design/exploration-pipeline.md)、
+[数据库设计](../../architecture/database-design.md)（`qed_llm_calls` 留痕面）、
+[模块映射](../../architecture/code-map.md)
+关联 ADR：[ADR 0003 暂定设计落点](../adr/0003-pending-design-location.md)、
+[ADR 0009 关闭计划归档](../adr/0009-closed-plan-archival.md)
 归档判定：待关闭时按 ADR 0009 做 Retain/Delete 两态判定（预期 Retain：本文件是 prompt 资产
 台账与双链路对比口径的事实源）
 
@@ -146,18 +146,19 @@ D-1/D-3「完全屏蔽百炼、通路唯一」与 D-7「论文两条内联 promp
 
 ## 5. prompt 资产台账（全量，2026-09-29 复核）
 
-### 5.1 注册表条目（`prompt_lab/`，8 条）
+### 5.1 注册表条目（`prompt_lab/`，9 条；2026-11-01 收尾复核）
 
 | 编号 | 定义位置 | 调用点 | 上游入口 | 可达链路 | 链位 |
 | --- | --- | --- | --- | --- | --- |
-| `domain-explore/domain@v4` | `templates.py:200`（注册 `:365`） | `prompt_lab/pipeline.py:238` `DomainPipeline._run` | CLI `domains explore`（`cli.py:152`）；`POST /api/v1/prompt-explores/dry-run`（`api/main.py:1408`）；任务 `domain_explore`（`:264`，入口 `POST /api/v1/domains/{id}/re-explore`） | 双 | 主链路（课程梳理） |
-| `domain-explore/courses@v8` | `templates.py:322`（`:366`） | `pipeline.py:304` | 同上第二步；任务 `domain_explore_courses`（`:310`，入口 `POST /api/v1/domains/{id}/confirm`） | 双 | 主链路 |
-| `course-explore/tutorials@v2` | `templates.py:519`（`:566`） | `pipeline.py:304`（`CoursePipeline`，`:266`） | `POST /api/v1/courses/{id}/re-explore`（`:925`）、任务 `course_explore`（`:358`）、courses dry-run（`:1444`） | 双 | 主链路（教材探索） |
-| `book-query/variants@v1` | `advisor_templates.py:47`（`:174`） | `providers/book_advisor.py:101` | `application/book_fetch.py:451`（硬编码查询用尽且 `QED_BOOK_LLM_QUERY=1`）→ `POST /api/v1/books/{id}/fetch`、`POST /api/v1/knowledge/{id}/fetch`、CLI `books fetch` / `mainline download` | 双 | 主链路（取书） |
-| `book-confirm/assess@v1` | `advisor_templates.py:97`（`:175`） | `providers/book_advisor.py:139` | `application/book_fetch.py:437`（`QED_BOOK_LLM_CONFIRM=1`；异常降级为全 `uncertain`） | 双 | 主链路 |
-| `mainline-prefill/prefill@v1` | `advisor_templates.py:163`（`:176`） | `main_line/advisor.py:85` | CLI `mainline new --course --title --author`（`cli.py:188` → `:1199`）；**无 HTTP 路由** | 双 | 主链路（教材预填） |
-| `paper-plan/plan@v1` | `advisor_templates.py:214`（校验器 `:184`、工厂 `:207`、注册 `:276`） | `providers/bailian.py:85-88` | `application/papers.py:150` ← CLI `papers recommend`（`cli.py:301`）；**8901 走不到**（`api/main.py:131` 的 `PaperService(advisor=None)`） | 双 | 论文链（检索计划） |
-| `paper-plan/assess@v1` | `advisor_templates.py:261`（校验器 `:232`、工厂 `:254`、注册 `:277`；摘要截 `[:4000]`、每批 10 篇由调用方切批） | `providers/bailian.py:110-113` | `application/papers.py:163` | 双 | 论文链（候选评分） |
+| `domain-explore/domain@v9` | `templates.py:313`（注册 `:543`） | `pipeline.py:96`（DomainPipeline）／`:171` | CLI `domains explore`；`POST /api/v1/prompt-explores/dry-run`；任务 `domain_explore`（`POST /api/v1/domains/{id}/re-explore`） | 双 | 主链路（课程梳理） |
+| `domain-explore/courses@v9` | `templates.py:456`（`:544`） | `pipeline.py:97`／`:215` | 同上第二步；任务 `domain_explore_courses`（`POST /api/v1/domains/{id}/confirm`） | 双 | 主链路 |
+| `course-explore/nominations@v4` | `templates.py:702`（`:761`） | `pipeline.py:325`（CoursePipeline 第一步） | `POST /api/v1/courses/{id}/re-explore`、任务 `course_explore`、courses dry-run | 双 | 主链路（教材探索五步链首步） |
+| `course-explore/tutorials@v5` | `templates.py:1004`（`:1048`） | `pipeline.py:326`（五步链末步） | 同上 | 双 | 主链路 |
+| `book-query/variants@v1` | `advisor_templates.py:50`（`:177`） | `providers/book_advisor.py:99` | `application/book_fetch.py`（硬编码查询用尽且 `QED_BOOK_LLM_QUERY=1`）→ `POST /api/v1/books/{id}/fetch`、`POST /api/v1/knowledge/{id}/fetch`、CLI `books fetch` / `mainline download` | 双 | 主链路（取书） |
+| `book-confirm/assess@v1` | `advisor_templates.py:100`（`:178`） | `providers/book_advisor.py:137` | `application/book_fetch.py`（`QED_BOOK_LLM_CONFIRM=1`；异常降级为全 `uncertain`） | 双 | 主链路 |
+| `mainline-prefill/prefill@v1` | `advisor_templates.py:166`（`:179`） | `main_line/advisor.py:83` | CLI `mainline new --course --title --author`；**无 HTTP 路由** | 双 | 主链路（教材预填） |
+| `paper-plan/plan@v2` | `advisor_templates.py:215`（注册 `:281`） | `providers/bailian.py:120` | `application/papers.py` ← CLI `papers recommend`；**8901 走不到**（`api/main.py` 的 `PaperService(advisor=None)`） | 双 | 论文链（检索计划；v2 为 QED-068-2 S3 在册改写） |
+| `paper-plan/assess@v1` | `advisor_templates.py:266`（`:282`；摘要截 `[:4000]`、每批 10 篇由调用方切批） | `providers/bailian.py:148` | `application/papers.py` | 双 | 论文链（候选评分） |
 
 > 注：`advisor_templates.py` 与注册表迁移是 QED-072 W-8 步骤 2/3 已由并行会话落地的现状
 > （`book-eval/assess@v1` 与 `models.BookAssessment` 已删）。本台账按工作树实况登记，不重述其过程。
@@ -180,14 +181,17 @@ D-1/D-3「完全屏蔽百炼、通路唯一」与 D-7「论文两条内联 promp
 | system turn 内插业务数据 | `main_line/advisor.py:82-89`（迁移后见 `advisor_templates.py:163`） | 全仓唯一把 caller 数据拼进 **system** 的位置，注入边界最弱，双链路同样暴露 |
 | 探索链 `max_tokens` 硬下限 | `pipeline.py:69`、`:261` `max(..., 16384)` | 覆盖配置；对比实验前必须先固定 |
 
-### 5.4 死码与文档漂移（台账附带，归 W-4 处理）
+### 5.4 死码与文档漂移（台账附带，W-4 已于 2026-11-01 清扫）
 
-- `api/main.py:136-148` 建的 `Application.advisor` 无任何调用点（只在 `:153` 关闭）——「模型面存在」
-  的假象来源之一。
-- `templates.py:120` 声称 `list_templates()` 供 `/prompt-templates` 与 CLI `templates` 使用，两个入口
-  均已不在代码里（现仅测试使用）。
-- `config.py:181-190` 降级提示仍写「catalog evaluate 跳过评估」，`catalog` 只剩 `list`/`show`。
-- `explore_advisor.py:62` 注释举例 `course-explore/tutorials@v1`，注册表已是 `@v2`。
+- `api/main.py` 建的 `Application.advisor` 无任何调用点（只在 `close()` 关闭）——「模型面存在」的假象
+  来源之一。**已删除**（构造块、属性、`close` 分支与 `create_app` 的 `advisor` 入参一并摘除；
+  取书侧每任务新建 advisor 的 `_book_advisor()` 工厂不受影响）。
+- `templates.py` 声称 `list_templates()` 供 `/prompt-templates` 与 CLI `templates` 使用，两个入口
+  均已不在代码里（现仅测试使用）。**已改为如实描述**，`design/exploration-pipeline.md` 同步。
+- `config.py` 降级提示仍写「catalog evaluate 跳过评估」，`catalog` 只剩 `list`/`show`。
+  **已改为「LLM 能力降级：模型顾问面不构建」**。
+- `explore_advisor.py` 注释举例 `course-explore/tutorials@v1`——**复核时该注释已不存在**
+  （注册表已到 `@v5`），无需改动。
 
 ## 6. 对比取证口径（本地 vs API）
 
@@ -207,10 +211,10 @@ D-1/D-3「完全屏蔽百炼、通路唯一」与 D-7「论文两条内联 promp
 | 编号 | 工作项 | 产出 | 状态 |
 | --- | --- | --- | --- |
 | W-0 | 现状勘察 + QED-072 改判登记（本文件第 2、4 节；072 计划头部与 todo 镜像同步） | 本台账 + 072 改判行 + todo 双行 | **完成（2026-09-29）** |
-| W-1 | 默认口径成文：`design/paper-discovery.md`「百炼边界」改写为「模型链路边界（默认本地 + API 备用）」；`service-management.md`、`main-line-curriculum.md`、`exploration-pipeline.md`、`code-map.md` 同步；`AGENTS.md` 强制约束句按 Q74-a 裁定后改写 | 文档同步清单逐条落地 | 待 W-1 评审通过后执行 |
+| W-1 | 默认口径成文：`design/paper-discovery.md`「模型链路边界」改写为「默认本地 + API 备用」；`service-management.md`、`main-line-curriculum.md`、`exploration-pipeline.md`、`code-map.md` 同步；`AGENTS.md` 强制约束句按 Q74-a 裁定后改写 | 文档同步清单逐条落地 | **完成（2026-11-01，见 7.4；AGENTS.md 按 3.1 建议句落地）** |
 | W-2 | 论文两条 prompt 迁入注册表（QED-072 W-8 步骤 4 由「删论文模型面」改为本项；删除动作已取消，无需回滚）：按 `advisor_templates.py` 既有形态在册，advisor 改注册表消费；豁免清单随之减两条（现 `:137-141`）、钉清单随之加两条（现 `:168-177`） | `advisor_templates.py:214/:261` 在册 + `bailian.py` 走 `get_template` + 出站载荷前后 IDENTICAL | **完成（2026-09-30，Q74-b＝迁入保持 `@v1`、Q74-f＝本窗口执行；交付记录见 7.3）** |
 | W-3 | 对比冒烟脚本落地：`scripts/` 下人工脚本做同 payload 双跑 + 留痕回读表（默认测试不参与） | 脚本 + 一次真实双跑报告（附留痕 `id` 区间） | 待执行 |
-| W-4 | 死码与漂移清扫：5.4 四条（`Application.advisor`、`list_templates` 注释、`catalog evaluate` 提示、`tutorials@v1` 注释） | 清扫提交 + `test_documentation.py` 绿 | 待执行 |
+| W-4 | 死码与漂移清扫：5.4 四条（`Application.advisor`、`list_templates` 注释、`catalog evaluate` 提示、`tutorials@v1` 注释） | 清扫提交 + `test_documentation.py` 绿 | **完成（2026-11-01，见 7.4；第四条复核时已不存在）** |
 | W-5 | 留痕盲点改造请求：repair 编号复用与 `task/step` 透传（根侧 REQ，P-4 优先级上升） | 根仓 REQ 文本，交用户执行 | 待执行 |
 
 ### 7.1 W-0 交付记录（2026-09-29，本轮）
@@ -281,6 +285,23 @@ D-1/D-3「完全屏蔽百炼、通路唯一」与 D-7「论文两条内联 promp
   即台账 BUG-002（编排线在途件，本步不触碰、不代改）。
 - 真实模型调用零次（纯文案搬迁，`qed_llm_calls` 无新行）；真实数据根零读写。
 
+### 7.4 收尾轮交付记录（2026-11-01，用户裁决「可以开始收尾」）
+
+- **W-1 文档同步（默认本地 + API 备用）**：`design/paper-discovery.md`「百炼边界」改为「模型链路边界」并按
+  DL-1/DL-4 重写（含 300 秒超时真值与两侧留痕区分键）；`design/service-management.md` 双模式节补默认口径；
+  `AGENTS.md` 强制约束句改为「模型链路（默认本地，API 备用）只生成检索计划…」；`architecture/code-map.md`
+  两行顾问描述去掉供应商名、保留类名；同批同步 `README.md`、`design/index.md`、`architecture/system-overview.md`、
+  `architecture/database-design.md`、`trackers/project-status.md` 的同一口径。
+- **W-4 死码与漂移清扫**：`Application.advisor`（构造块／属性／`close` 分支／`create_app` 入参）删除——
+  复核确认仅赋值与关闭、无任何消费点；`list_templates()` docstring 与 `design/exploration-pipeline.md`
+  改为「仅供测试与台账核对；无 API/CLI 导出入口」；`config.degradation_notice` 提示改为
+  「LLM 能力降级：模型顾问面不构建」；5.4 第四条（`tutorials@v1` 注释）复核时已不存在。
+- **5.1 台账重取**：注册表实况 9 条（`domain@v9`／`courses@v9`／`nominations@v4`／`tutorials@v5`／
+  顾问三条／`paper-plan/plan@v2`／`paper-plan/assess@v1`），定义与调用行号按当前工作树重取。
+- **未并入本轮**：W-3 双跑脚本与真实报告（受 Q74-d API 凭证未定）、W-5 根侧 REQ，以及 Q74-c 改名、
+  Q74-e 硬下限（随 QED-073 Q73-b）——统一转 QED-072-A（`docs/plans/2026-11-01-llm-chain-residuals.md`）。
+- 真实模型调用零次；真实数据根零读写；零数据库写入。
+
 ## 8. 验证与验收
 
 - **留痕强制**：任何真实模型调用（含对比双跑）都要在 `qed_llm_calls` 留行并按 `prompt_template`
@@ -315,3 +336,8 @@ D-1/D-3「完全屏蔽百炼、通路唯一」与 D-7「论文两条内联 promp
 
 按 `qed-closeout`：todo 移 `completed.md`，本计划按 ADR 0009 做 Retain/Delete 判定
 （预期 **Retain**：台账是后续任何新增 LLM 调用点的登记基准，删除即失去唯一事实源）。
+
+- **关闭执行（2026-11-01）**：用户裁决「可以开始收尾，基本内容已经定下来」。W-1 文档口径、W-2 论文两条
+  在册、W-4 死码清扫均已交付（记录见 7.3/7.4）；W-3 双跑与 W-5 根侧 REQ 未完成，Q74-a（AGENTS 句）
+  按 3.1 建议句落地，Q74-c/Q74-d 仍待用户口径——以上五项转 QED-072-A 承接。归档判定 Retain，
+  正文移入 `docs/history/baselines/`。

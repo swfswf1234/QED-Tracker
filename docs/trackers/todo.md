@@ -1,7 +1,7 @@
 # 待办列表
 
 状态：Current
-最后更新：2026-10-17
+最后更新：2026-11-01
 
 ## 上一期计划（全链路跑通，已收口 2026-09-11）
 
@@ -27,11 +27,9 @@ QED-014 验证最终效果，以及阶段三重复下载链路验证（QED-011�
 
 | ID | 类型 | 状态 | 事项 | 成功标准 | 关联计划 |
 | --- | --- | --- | --- | --- | --- |
-| QED-067 | Plan | 进行中 | 本地 LLM 对接 + LangChain 编排（v1.0 主线）：067-1 网关端到端冒烟；067-2 `langchain-core` 依赖 + `LlmChatModel` 适配层；067-3 声明式配置加载器（pipeline YAML schema/校验、`register()` 版本语义、预算守护）；067-4 领域探索示例链 mock 全链（wiki→课程→综合报告）；067-5 真实 MCP 只读工具 + 人工冒烟 + A/B 对照评审 | 067-1~5 全量交付（067-5 含真实冒烟与 A/B 对照；外部 REQ 届期未回填时降级须用户裁决，不得静默砍项）；每步真实 LLM 调用落 `qed_llm_calls` 且按 `prompt_template` 可回读 | [2026-09-14-local-llm-langchain.md](../plans/2026-09-14-local-llm-langchain.md)、[DeepTutor 调研稿](../plans/2026-09-21-deeptutor-survey.md) |
-| QED-069 | Plan | 待开始 | 下载链路评估落地：`qt_sources` 渠道表现状细化评审 → 找得率/渠道成功率统计口径落地 → 基线首批采集回填来源评估矩阵 → REQ-020② 根侧回执 | 细化轮评审通过 + 统计口径成文落地 + 基线回填矩阵完成 + REQ-020② 回执交付 | [2026-09-14-download-channel-evaluation.md](../plans/2026-09-14-download-channel-evaluation.md) |
-| QED-072 | Plan | 进行中 | 本地链路收敛 + prompt 集中注册表收口：W-1 书籍/主线三契约本地实测；W-2 窗口边界实测；W-3 预算表重设计（≥1024 硬下限）；W-4 通路收敛改造清单（默认钉本地 + 网关截断检测）；W-5 命名与文档同步面；W-6 guides 本地模型能力说明；W-7 根侧 REQ；W-8 prompt 注册表收口 | W-1~W-8 各交付物落地（契约通过/失败表、窗口真值、新预算表、同步清单、指南说明、REQ 文本、注册表唯一事实源 + 守护测试绿）；通路口径以 QED-074 成文守则为准；完整门禁绿 | [2026-09-28-bailian-retire-local-only.md](../plans/2026-09-28-bailian-retire-local-only.md) |
-| QED-073 | Plan | 进行中 | 探索链本地化（domain/courses/tutorials 三 prompt 链 × 本地 9B）：W-1 `domain@v5` 草案评审；W-2 链 A × 链 B1 的 S-1~S-4 本地试运行与结论；W-3 据结论细化 `courses@v9`/`tutorials@v3`；W-4 模板注册 + 管线 `max_tokens` 改造 + 测试/设计同步；W-5 B 链升级 B2 裁决 | W-1~W-4 交付且 W-5 裁决完成；试运行结论回写计划并作为下一轮优化方向依据 | [2026-09-28-exploration-pipeline-local.md](../plans/2026-09-28-exploration-pipeline-local.md) |
-| QED-074 | Plan | 待开始 | LLM 双链路口径 + prompt 资产台账：W-1 默认口径成文（默认本地 + API 备用，同步 `AGENTS.md`/设计文档/code-map）；W-2 论文 prompt 迁入注册表并在册改写；W-3 本地×API 同 payload 双跑对比冒烟脚本 + 留痕回读报告；W-4 死码与文档漂移清扫；W-5 根侧 REQ | DL-1~DL-6 六条守则成文落地；全仓 prompt 台账可机器证明（在册 × 调用点 × 上游入口 × 可达链路）；默认本地不变 + 备用链路可用；W-1~W-5 交付且门禁绿 | [2026-09-29-llm-dual-link-prompt-ledger.md](../plans/2026-09-29-llm-dual-link-prompt-ledger.md) |
+| QED-069 | Plan | 阻塞（证据／恢复条件／责任位置见计划「阻塞声明」节） | 下载链路评估落地：`qt_sources` 渠道表现状细化评审 → 找得率/渠道成功率统计口径落地 → 基线首批采集回填来源评估矩阵 → REQ-020② 根侧回执 | 细化轮评审通过 + 统计口径成文落地 + 基线回填矩阵完成 + REQ-020② 回执交付 | [2026-09-14-download-channel-evaluation.md](../plans/2026-09-14-download-channel-evaluation.md) |
+| QED-073 | Plan | 进行中 | 探索链本地化与评估基线（domain/courses/tutorials 三 prompt 链 × 本地 9B）：W-4 基线标准（L0~L3）成文并经确认；W-5 名称门禁与合法名集落码；W-6 校验器近失通道 + 训练来源守护 + 修复 prompt 补失败原因；W-7 按 L3 采样（≥2 领域 × 每领域 ≥2 门课）；W-8 设计/架构文档同步 | 基线标准经用户通读确认；W-5/W-6 落码且各配守护用例、默认测试不触网全绿；W-7 每段达过关定义（L0 全绿 ∧ L1 全过 ∧ L2 每段 ≥60 ∧ S1/S2 达标）；W-8 文档同步且 `test_documentation` 绿 | [2026-09-28-exploration-pipeline-local.md](../plans/2026-09-28-exploration-pipeline-local.md) |
+| QED-079 | Plan | 进行中 | 教材检索词与下载途径探索轮（本轮不实现）：在基准书目集上实测「对象 × 渠道 × 检索词」命中矩阵与人工手写变体对照，产出检索词规则集 v2 草案；下载途径按可达性报告 → 发现与人工指引可行性 → 自动下载接入材料三段门槛逐站实测；结论回填来源评估矩阵并给出主链合入轮工作清单 | 对象集核对完成 + 命中矩阵与规则集 v2 草案经评审 + 三段门槛交付物齐（第三段仅出材料）+ 来源评估矩阵回填 + 主链合入清单成文 + 零 `src/` 改动与零数据库写入且门禁绿 | [2026-10-18-qed079-query-source-exploration.md](../plans/2026-10-18-qed079-query-source-exploration.md) |
 
 ---
 
@@ -40,17 +38,21 @@ QED-014 验证最终效果，以及阶段三重复下载链路验证（QED-011�
 | ID | 类型 | 状态 | 事项 | 成功标准 | 关联计划 |
 | --- | --- | --- | --- | --- | --- |
 | QED-070 | Defect | 进行中 | 滚动缺陷台账：后续发现问题/bug 集中登记与修复跟踪 | 每条缺陷闭环＝根因+修复+定向门禁证据；条目持续闭环，未闭环条目随台账滚动 | [2026-09-14-bugfix-ledger.md](../plans/2026-09-14-bugfix-ledger.md) |
+| QED-072-A | Plan | 阻塞（A-1~A-5、A-7、A-8 已完成；A-6 本地半程通过，云端半程受阻于账号额度耗尽——证据、恢复条件、责任位置见计划 P-3 与 A-8 节） | QED-072/074 收尾遗留承接：A-1 书籍/主线预填契约本地实测；A-2 窗口边界实测；A-3 预算表重设计；A-4 guides 本地模型能力说明；A-5 根侧 REQ（`task/step` 透传 + registry 窗口口径）；A-6 双链路同 payload 双跑脚本与报告；A-7 `Bailian*` 中性改名；A-8 API 备用凭证实测 | A-1~A-6 按用户口径交付且真实调用留痕可回读；A-7/A-8 未获口径前不实施；默认测试零公网且完整门禁绿 | [2026-11-01-llm-chain-residuals.md](../plans/2026-11-01-llm-chain-residuals.md) |
+| QED-084-A | Plan | 待开始 | QED-084 随行遗留：W-3 `book` 相发现件 + `ALLOWED_HOSTS` 扩集（随 Q84-h/P-2）、W-9 开放获取件下载登记（随 Q84-j）、`google_books` 仅核验面启用（Q84-i）、覆盖判据供料（Q84-l）、整理步跨套复用硬门（Q84-o：人工剔除 or 升 `tutorials@v6` 加包含关系门，未决） | 五项各获用户口径后按裁实施，未获口径不实施；实施项配守护用例、设计/架构同步，默认测试零公网且全量门禁绿 | [QED-084 归档计划](../history/baselines/2026-10-31-qed084-stage3-tutorials-contract.md)「待裁项」与「工作项」节 |
+| QED-080 | Candidate | 进行中 | 共享两表承接尾巴两件（根仓库 REQ-119）：① 摘除 `qed_domain.path_results` 与 `qed_course.related_targets` 两列——形状定案在根仓 master，根侧 `shared_tables.py` 的 INSERT 腿须同批改面，本仓只剩受托建表落地腿（`src/qed_tracker/db/models.py`、`src/qed_tracker/db/knowledge_repository.py`、`src/qed_tracker/api/main.py`、`src/qed_tracker/courses.py`、`docs/architecture/api.md`）；列集漂移触发 `ensure_schema` 整表重建，须择窗先备份。② 本仓复核并重出 R1~R6 的逐条回执（现存回执由根侧代出、执行身份已披露在案） | 两列摘除后本仓响应字段与 `api.md` 课程／领域响应清单同批更正，`tests/test_db_models.py`、`tests/test_schema.py`、`tests/test_knowledge_api.py` 的键集合守护随步转绿且完整门禁绿；逐条回执以「落地／推后／拒绝」本仓署名并记入承载壳与根侧台账；未获双仓同批窗口前不单方面删列，本行停在择窗态 | [2026-09-24-v1-task-chain.md](../plans/2026-09-24-v1-task-chain.md)「承载根仓库 REQ-119」节，逐列改面清单见 [REQ-119 承载壳](../../../docs/history/plans/2026-10/2026-10-16-shared-tables-tracker-request.md)「遗留与移交」节 |
 
 ---
 
 ## 长期任务
 
-以下任务为持续进行的长期工作，不绑定具体 plans/ 文档：
+以下任务为持续进行的长期工作，本表只列守则与指针；逐条状态、裁决与证据一律写在该行「关联计划」指向的既有计划中，不留在表内。
 
-| ID | 类型 | 状态 | 事项 | 说明 |
-| --- | --- | --- | --- | --- |
-| QED-043 | Plan | 进行中 | prompt 优化模块（领域/课程知识探索工作台）：领域管线 v2/v4/v8 已验证（13 门）；课程 tutorials@v2 实现完成 | 长期任务，持续优化 |
+| ID | 类型 | 状态 | 事项 | 说明 | 关联计划 |
+| --- | --- | --- | --- | --- | --- |
+| QED-043 | Plan | 进行中 | prompt 优化模块（领域/课程知识探索工作台）：领域管线 v2/v4/v8 已验证（13 门）；课程 tutorials@v2 实现完成 | 长期任务，持续优化；逐轮实测账、名称/方向/描述裁决与遗留口径记在关联计划 | [2026-09-28-exploration-pipeline-local.md](../plans/2026-09-28-exploration-pipeline-local.md)、[QED-084 归档计划](../history/baselines/2026-10-31-qed084-stage3-tutorials-contract.md) |
 | QED-054 | Plan | 进行中 | 来源探索与评估（持续工作）：来源评估矩阵维护、渠道连通性/中文覆盖/候选质量实测、待探索清单推进；libgen_li 保持发现专用（metadata_only，永不自动落盘），annas_archive/zlib 保持退役 | 评估结论持续更新进计划矩阵；新来源按来源协议接入经通用下载器；REQ-020①② 承接口径已并入计划（L-04 已通过，找得率基线具备采集条件，随本任务采集并回执根仓库） | [2026-09-source-discovery.md](../plans/2026-09-source-discovery.md) |
+| QED-081 | Plan | 进行中 | 技能正本长期守则（`.qoder/skills/` 五枚）：正本保持入库不退化、`description` 值长 ≤200 且保留主触发词、与根仓库同名四件套骨架相同且差异受控（只允许本仓标准映射表名／本仓守护测试名／本仓特有判据条目三类）、技能正文与 `description` 端无关（不引用单一 agent 端专有工具名，用概念名） | 每次改动技能文件或 `.gitignore` 时按四条自查并跑本仓门禁；端无关属长期防线，后续每次技能改动均适用 | [2026-09-24-v1-task-chain.md](../plans/2026-09-24-v1-task-chain.md)（REQ-124 承接节与「逐条回执」节存 R1~R3 落地证据） |
 
 ---
 
@@ -58,7 +60,7 @@ QED-014 验证最终效果，以及阶段三重复下载链路验证（QED-011�
 
 - 任务按类型分类（Plan / Defect / Validation / Candidate），状态只允许 `待开始 / 进行中 / 已完成 / 阻塞`；阻塞必须声明证据、恢复条件和责任位置。
 - 任务关闭时从本表移除并追加到[完成台账](completed.md)。
-- **任务分层**：**本期计划**表承载绑定 plans/ 主线的任务；**普通任务轮**承载一行一事、可长期滚动的小额事项（含滚动台账类），不建专项计划、可关联滚动台账文档；**长期任务**只列清单。
+- **任务分层**：**本期计划**表承载绑定 plans/ 主线的任务；**普通任务轮**承载一行一事、可长期滚动的小额事项（含滚动台账类）与有终点的一次性承接行，可关联滚动台账或既有计划文档；**长期任务**只列守则行与计划指针，逐条状态、裁决与证据一律写在其关联计划中。
 - **成功标准冻结**：任务行的事项与成功标准一经用户评审确立即冻结，不得改写；口径变化只能新建子任务或普通任务轮行承载新口径，并在关联计划/台账登记改判理由；过程与细节更新一律写入 plans/，不进表。
 - **子任务拆分**：一个目标任务可按阶段/契约拆为子任务（如 `QED-050-A~E`、`QED-067-1~5`），
   子任务在本表随目标任务登记或注记；计划承载体默认是目标任务的一份主计划（子任务作工作项

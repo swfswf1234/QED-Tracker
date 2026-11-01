@@ -1,7 +1,7 @@
 # 计划索引
 
 状态：Current
-最后更新：2026-10-17
+最后更新：2026-11-01
 
 本目录只保存尚未关闭的跨模块实施计划。任务状态以[待办列表](../trackers/todo.md)为准；计划完成后将关闭证据写入 completed，正文默认归档至 [历史基线](../history/index.md)（[ADR 0009](../history/adr/0009-closed-plan-archival.md)；Delete 仅限内容已完全并入固定文档且无独立查阅价值、或用户明确指示）。
 
@@ -37,27 +37,33 @@
 
 - [来源探索与评估](2026-09-source-discovery.md)（2026-09-07，QED-054）：来源评估矩阵、渠道连通性/中文覆盖实测、待探索清单（持续工作）；2026-09-07 自 design/ 移入 plans（ADR 0008），设计契约部分已并入[下载管线设计](../design/download-pipeline.md)；2026-09-09 并入 REQ-020①② 承接口径。
 
-- [本地 LLM 模型对接与 LangChain 编排](2026-09-14-local-llm-langchain.md)（2026-09-14 立项，2026-09-21 设计细化，QED-067，v1.0 主线）：经 8900 网关（`qed-engine` 模式）接入本地 qwen3.5 9B + LangChain(LCEL) 编排 prompt/pipeline，声明式 pipeline YAML/skill/MCP 只读工具白名单；示例链=领域探索三步（维基百科→MIT/Stanford/清华→综合报告）；子任务 067-1~5 承载于该计划，待用户评审。
-
-- [DeepTutor 机制调研（审阅稿）](2026-09-21-deeptutor-survey.md)（2026-09-21，QED-067 附属调研）：I 检索与下载（arXiv 工具/查询派生 fallback/提示纪律、SSRF 逐跳复检、staging+manifest-last 原子入库）+ II 知识路线与编排（双模式校验/coverage 报告、draft→critique→revise+图校验兜底、字符串注册表、skill frontmatter、MCP 白名单与 deferred）；20 条借鉴点落点对照 + 9 条不照搬清单，待用户裁决（QED-067/068/069 归属）。
-
 - [论文探索与下载链路整合](../history/baselines/2026-09-14-paper-pipeline-alignment.md)（QED-068，2026-10-15 关闭）（2026-09-14 立项，2026-09-21 详细化，QED-068）：参照 DeepTutor 调研稿的贴合本仓详细方案——068-1 arXiv 检索参数（相关度/过量抓取/年份窗口）、068-2 查询纪律与 fallback（plan@v2）、068-3 报告溯源与 coverage（schema v2）、068-5 8901 任务化、068-4 总体性优化收口（downloader 安全件/重复双报/文档收口）；A~D 四步全量交付并关闭（C 步含 C-1 逐跳复检／C-2 字节硬顶／C-3 重复双报；D 步裁决关闭＝旧 PDF 只读不回填）；结果见[完成台账](../trackers/completed.md)。**已按 ADR 0009 归档至 history/baselines/**。
 
 - [下载链路评估](2026-09-14-download-channel-evaluation.md)（2026-09-14，QED-069）：`qt_sources` 渠道表现状说明 + 数据利用简要计划（本轮不实现）。
 
 - [v1.0 后续任务链条梳理](2026-09-24-v1-task-chain.md)（2026-09-24 初稿 + 同日口径裁决，对照根仓库 ARCH-024 三线）：**v1.0 = 三主线全部交付 + ARCH-024 三线优化收口**；三主线交付口径与风险表、批次顺序（0 裁决轮 → A~D → E 收口轮 → 滚动项）、跨项目接口（网关 task/step REQ、8901 任务化衔接、根壳登记表回填、REQ-020② 回执）与集中待裁决项（调研稿 #4/#7、#11~#18）；只梳理登记，不实现。
 
-
-
-
-
-- [百炼退役与本地链路独占](2026-09-28-bailian-retire-local-only.md)（2026-09-28 用户裁决立项，QED-072）：全部 LLM 调用收敛到 `qed-engine` → 8900 网关 → 本地 `qwen/qwen3.5-9b` 单通路并淘汰 dashscope 直连；含 W-0 取证结论（`max_tokens` ≤256 必吐空、1024 为硬下限、9000 预算下论文 `plan`/`assess` 契约一次通过零 repair、留痕 id=31~37 索引）、8196 旧预算表作废后的预算重设计口径、direct 分支移除顺序与命名同步面、待裁项 Q72-a~e；实现未开始，待用户评审。**2026-09-29 口径改判**：「通路唯一 / 完全屏蔽百炼」作废，改判为「默认本地 + API 备用」，逐条影响面见 [LLM 双链路口径与 prompt 资产台账](2026-09-29-llm-dual-link-prompt-ledger.md)。
 - [探索链本地化](2026-09-28-exploration-pipeline-local.md)（2026-09-28 用户裁决立项，QED-073）：三条探索 prompt 链（`domain@v4`/`courses@v8`/`tutorials@v2`）改由本地 `qwen3.5-9b` 承载的设计草案：留痕负载表与九项勘察结论（本地零留痕、`name_check` 改判断链、`max_tokens≥16384` 硬下限与窗口冲突）、`domain@v5` system/user 全文草案与逐条改动理由、courses/tutorials 结构改造要点、链 A（单发 priors）与链 B1（LCEL + fixture 证据）A/B 判据与 S-1~S-4 试运行方案、待裁项 Q73-a~e；只落文档，代码未改。
-- [LLM 双链路口径与 prompt 资产台账](2026-09-29-llm-dual-link-prompt-ledger.md)（2026-09-29 用户改判立项，QED-074）：把「LLM 从哪来」与「LLM 说什么」一次理清——① 改判 QED-072 的 D-1/D-3/D-7（由「百炼退役 + 本地独占」改为「v1.0 及之前默认本地 + API 备用链路可用」，DL-1~DL-6 六条守则）；② 全仓 prompt 资产台账（注册表在册 6 条 × 调用点 × 上游入口 × 可达链路、未入册 5 编号、修复重试骨架与注入面、死码与文档漂移四条）；③ 本地 vs API 同 payload 双跑的对比取证口径；④ 2.4 节登记「W-8 步骤 4 删除已落地又撤回」的工作树实况证据；待裁项 Q74-a~f。只落文档，代码未改。
+- [LLM 链路收尾遗留](2026-11-01-llm-chain-residuals.md)（2026-11-01 随 QED-072/074 收尾承接立项，QED-072-A）：A-1 书籍/主线预填契约本地实测、A-2 窗口边界、A-3 预算表重设计、A-4 本地模型能力指南、A-5 根侧 REQ、A-6 双链路同 payload 双跑；A-7 中性改名已落地（`LlmPaperAdvisor`/`LlmBookAdvisor`/`providers/paper_advisor.py`），A-8 实测证明账号免费额度耗尽（HTTP 403），A-6 云端半程随之阻塞。
 
 - [缺陷修复台账](2026-09-14-bugfix-ledger.md)（2026-09-14，QED-070；2026-09-30 用户裁决移入 todo 普通任务轮滚动承载）：滚动缺陷登记与修复跟踪。
 
+- [教材检索词与下载途径探索轮](2026-10-18-qed079-query-source-exploration.md)（2026-10-18 立项，QED-079）：在 11 本基准书目上实测「对象 × 渠道 × 检索词」命中矩阵与人工变体对照，产出检索词规则集 v2 草案（含 H-1~H-10 假设逐条证否）；下载途径走可达性报告 → 发现与人工指引可行性 → 自动下载接入材料三段门槛（覆盖官方合法全文、中文官方平台、馆藏借阅、影子站与影子书库）；本轮不改 `src/`、不动数据库、数据根 `raw/` 零读写（实测下载件只落数据根探索子桶）、不启用 LLM，结论回填 QED-054 来源评估矩阵并给出主链合入轮清单；未决项 Q79-a~e 待用户评审。
+
+
 ## 已完成计划
+
+- [百炼退役与本地链路独占](../history/baselines/2026-09-28-bailian-retire-local-only.md)（2026-09-28 立项，QED-072；2026-11-01 关闭）：立案口径经 2026-09-29 [QED-074](../history/baselines/2026-09-29-llm-dual-link-prompt-ledger.md) 改判为「默认本地 + API 备用」，交付面并入该计划；实际交付＝W-0 取证（`max_tokens` ≤256 必吐空、1024 硬下限、论文 `plan`/`assess` 一次通过零 repair、留痕 31~37）与 W-8 步骤 1~3。W-1/W-2/W-3/W-6/W-7 与命名、凭证两项转 QED-072-A。**已按 ADR 0009 Retain 归档至 history/baselines/**。
+
+- [LLM 双链路口径与 prompt 资产台账](../history/baselines/2026-09-29-llm-dual-link-prompt-ledger.md)（2026-09-29 立项，QED-074；2026-11-01 关闭）：DL-1~DL-6 六条守则成文并同步进 `AGENTS.md` 与设计/架构文档；prompt 资产台账按实况重取为注册表 9 条 + 三条 agentic 豁免，论文两条 prompt 于 2026-09-30 迁入注册表（出站载荷 IDENTICAL）；四处死码与文档漂移清扫。W-3 双跑与 W-5 根侧 REQ 转 QED-072-A。**已按 ADR 0009 Retain 归档至 history/baselines/**。
+
+- [本地 LLM 模型对接与 LangChain 编排](../history/baselines/2026-09-14-local-llm-langchain.md)（2026-09-14 立项，QED-067；2026-11-01 关闭）：经 8900 网关（`qed-engine` 模式）接入本地 qwen3.5 9B + LangChain(LCEL) 编排试点，声明式 pipeline YAML/只读工具目录/EvidenceBundle 预算打包；067-1~4 已落码并由 `tests/test_orchestration.py` 覆盖，067-5 真实只读抓取由 QED-073 W-10/W-14 顶替。**用户裁定与 QED-073 Q73-m 的冲突以 QED-073 为准**：orchestration 保留为隔离试点，`langchain-core` 依赖与两处 `ChatPromptTemplate`/`StrOutputParser` 的退役归 QED-073 W-12。**已按 ADR 0009 Retain 归档至 history/baselines/**。
+
+- [DeepTutor 机制调研（审阅稿）](../history/baselines/2026-09-21-deeptutor-survey.md)（2026-09-21 立项，QED-067 附属调研；2026-11-01 随 QED-067 收尾关闭）：I 检索与下载（arXiv 工具/查询派生 fallback/提示纪律、SSRF 逐跳复检、staging+manifest-last 原子入库）+ II 知识路线与编排（双模式校验/coverage 报告、draft→critique→revise+图校验兜底、字符串注册表、skill frontmatter、MCP 白名单与 deferred）；20 条借鉴点落点对照 + 9 条不照搬清单，按 §5 落点表分派进 QED-067/068/069。**已按 ADR 0009 Retain 归档至 history/baselines/**（§7 问题 4 的关闭形态即此行）。
+
+- [四门课程教材全量取书扫荡](../history/baselines/2026-10-23-qed079a-download-sweep.md)（2026-10-23 立项，QED-079-A；2026-11-01 关闭）：对象面从 10 本基准扩到 4 门课程全部 26 条书目行，按持有态分档后按 `libgen_li` → `internet_archive` → `open_library` → GitHub 上传仓库固定顺序逐档实测并实落至 `tmp/qed-tracker/evaluation/QED-079-A/`；S-0~S-8 全走完，26 行收口数＝有实物 21（其中本轮新增 1、待目检 2）／缺口 5，严格全维自动落盘 0 本，载体台账成文，主链回填建议 16 条；零 `src/` 改动、零数据库写入。**已按 ADR 0009 Retain 归档至 history/baselines/**；Q79A-a~i 转下载链路清理轮。
+
+- [段3 课程教材采选契约改造](../history/baselines/2026-10-31-qed084-stage3-tutorials-contract.md)（2026-10-31 立项，QED-084；2026-11-01 关闭）：`course-explore/tutorials` 改造为五步链（提名 `nominations@v4` → 书名+作者+语言核验 → 形状三问 → 补提名 → 整理 `tutorials@v5`），部件三类（教材/习题集/题解，题解与习题共用 `exercise_ref`），教材自含习题走 `roles` 多值口径；含四轮 52 站次渠道探实测的信源序表、W-2 显式代理路由；两域两课真机 + v4 复跑留痕 327~340。**已按 ADR 0009 Retain 归档至 history/baselines/**；W-3/W-9 与 Q84-h/i/j/l/o 转 QED-084-A。
 
 - [数据库设计文档合并](../history/baselines/2026-10-17-database-design-doc-consolidation.md)（2026-10-17 立项，QED-077；2026-10-17 关闭）：合并 `database-private-tables.md` + `database-shared-tables.md` 为单一 `docs/architecture/database-design.md`（根仓 master 八章体裁、四章裁剪）；`qt_*` 正本 + `qed_domain`/`qed_course` 受托建表镜像（形状正本归根仓 master）+ `qed_knowledge_point`/`qed_llm_calls` 交互契约；旧两文归档 `docs/history/`，立 [ADR 0012](../adr/0012-database-design-doc-consolidation.md) 取代 ADR 0007；全量 667 passed、文档守护 9/9。**已按 ADR 0009 Retain 归档至 history/baselines/**。
 
