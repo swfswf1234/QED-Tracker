@@ -11,7 +11,7 @@ from qed_tracker.application.resources import ResourceService
 from qed_tracker.db.selection_repository import SelectionStoreError
 from qed_tracker.downloader import DownloadManager
 from qed_tracker.models import Candidate, PaperAssessment, PaperProfile, PaperSearch
-from qed_tracker.providers.bailian import BailianError
+from qed_tracker.providers.paper_advisor import PaperAdvisorError
 
 
 class FakeArxiv:
@@ -454,14 +454,14 @@ def test_unknown_schema_version_rejected_on_load(tmp_path):
 
 
 class PlanFailingAdvisor(FakeAdvisor):
-    def __init__(self, scores, error="百炼结构化响应无效：契约破损"):
+    def __init__(self, scores, error="结构化响应无效：契约破损"):
         super().__init__(scores)
         self.error = error
         self.plan_calls = 0
 
     def plan(self, profile, goal, allowed_categories):
         self.plan_calls += 1
-        raise BailianError(self.error)
+        raise PaperAdvisorError(self.error)
 
 
 def test_plan_source_is_llm_on_normal_recommend(tmp_path):
@@ -477,7 +477,7 @@ def test_plan_source_is_llm_on_normal_recommend(tmp_path):
     service.close()
 
 
-def test_fallback_plan_on_bailian_error(tmp_path):
+def test_fallback_plan_on_advisor_error(tmp_path):
     first = _candidate("2601.00021", "2026-01-03T00:00:00+00:00", "F1")
     second = _candidate("2601.00022", "2026-01-03T00:00:00+00:00", "F2")
     third = _candidate("2601.00023", "2026-01-03T00:00:00+00:00", "F3")
@@ -508,7 +508,7 @@ def test_fallback_plan_on_bailian_error(tmp_path):
     loaded = service.get_selection(report["selection_id"])
     assert loaded["plan_source"] == "fallback"
     assert loaded["model"]["plan_source"] == "fallback"
-    assert "百炼结构化响应无效" in loaded["model"]["plan_fallback_error"]
+    assert "结构化响应无效" in loaded["model"]["plan_fallback_error"]
     service.close()
 
 
@@ -550,7 +550,7 @@ def test_fallback_without_seed_reraises(tmp_path):
 
     report = service.get_selection(captured.value.selection_id)
     assert report["status"] == "failed"
-    assert "百炼结构化响应无效" in report["error"]
+    assert "结构化响应无效" in report["error"]
     service.close()
 
 

@@ -15,7 +15,7 @@
   全流程口径（courses/mainline/books 命令组、mainline download 经 8901 五阶段取书、verify
   只读复核、channels 渠道聚合）与存续决策；**不管**取书编排与登记语义（下载管线）。
 - [探索管线设计](exploration-pipeline.md)（Accepted，QED-050-A/B）：**管**LLM 探索管线契约
-  （领域两步 domain@v4+courses@v8、课程单步 tutorials@v2、模板版本化、dry-run/run、CLI
+  （领域两步 domain@v9+courses@v9、课程五步链 nominations@v4+tutorials@v5、模板版本化、dry-run/run、CLI
   domains explore）；**不管**采纳后的录入与取书。
 - [知识录入设计](knowledge-import.md)（Accepted，QED-050-C）：**管**手动录入入口（领域/课程
   JSON + PDF 书籍导入）、数据文件版课程契约、ID 生成规则、A2 采纳语义、教程命名规范
@@ -26,7 +26,7 @@
   自动取书、人工导入、通用下载器与资源登记原语、课程闭环派生口径；**不管**论文链/探索
   管线/服务配置/Axiom 交付。
 - [arXiv 论文智能发现](paper-discovery.md)（Implemented，按已实现能力保留于本目录，演进方向见
-  [路线图](../trackers/roadmap.md)）：**管**目标档案、百炼检索规划、评分、选择报告和显式
+  [路线图](../trackers/roadmap.md)）：**管**目标档案、模型检索规划、评分、选择报告和显式
   下载；**不管**通用下载器与资源 schema（下载管线）。
 
 ## 服务与运行

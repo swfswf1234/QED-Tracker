@@ -4,13 +4,13 @@
 实现状态：Implemented
 确认状态：暂定
 最后更新：2026-10-15
-关联代码：`src/qed_tracker/application/papers.py`、`src/qed_tracker/providers/arxiv.py`、`src/qed_tracker/providers/bailian.py`、`src/qed_tracker/db/selection_repository.py`、`src/qed_tracker/db/knowledge_repository.py`、`src/qed_tracker/api/main.py`、`src/qed_tracker/application/book_fetch.py`
-关联测试：`tests/test_paper_application.py`、`tests/test_bailian_advisor.py`、`tests/test_paper_selection_cli.py`、`tests/test_paper_api.py`、`tests/test_book_fetch_paper.py`
+关联代码：`src/qed_tracker/application/papers.py`、`src/qed_tracker/providers/arxiv.py`、`src/qed_tracker/providers/paper_advisor.py`、`src/qed_tracker/db/selection_repository.py`、`src/qed_tracker/db/knowledge_repository.py`、`src/qed_tracker/api/main.py`、`src/qed_tracker/application/book_fetch.py`
+关联测试：`tests/test_paper_application.py`、`tests/test_paper_advisor.py`、`tests/test_paper_selection_cli.py`、`tests/test_paper_api.py`、`tests/test_book_fetch_paper.py`
 关联 ADR：—
 
 ## 事实边界
 
-arXiv 提供标题、作者、分类、时间和摘要等候选事实。百炼只根据研究目标生成有限检索计划并评估候选，不提供客观质量或引用影响力结论。下载器负责 PDF 校验和落盘（`raw/<domain_id>/_general/papers/<year>/<arxiv_id>_<sha8>.pdf`）。
+arXiv 提供标题、作者、分类、时间和摘要等候选事实。模型链路（默认本地，API 备用）只根据研究目标生成有限检索计划并评估候选，不提供客观质量或引用影响力结论。下载器负责 PDF 校验和落盘（`raw/<domain_id>/_general/papers/<year>/<arxiv_id>_<sha8>.pdf`）。
 
 **入库口径（QED-068 B 步，2026-09-30 改判 QED-071 D2/D14「发现论文不进库」）**：显式采纳（adopt）产出 `qt_books` 的 `kind=paper` 书行，内容身份登记在 `qt_sources(channel=arxiv)`（幂等键=arXiv ID，命中即返回 `duplicated` 不重复建行），下载/校验/验收复用书本五层态链（`src/qed_tracker/application/book_fetch.py` 的 `kind=paper` 分叉）。课程落位是**逻辑分组**，物理文件仍在领域通用桶。`ResourceRecord` 为内存 DTO（D12），`meta/resources/` 资源岛与 `Inventory` 类均已退役；模型判断单独进入选择报告（`qt_selections`），书行 `notes` 不写模型判断（模型不写资源事实）。
 
@@ -46,15 +46,15 @@ arXiv 提供标题、作者、分类、时间和摘要等候选事实。百炼�
 
 候选标题和摘要是不可信输入，提示词必须把它们标记为数据并限制摘要长度。未知 ID、漏评、重复 ID、越界分数、越界分类或非法 JSON 均使本次模型阶段失败；允许一次格式修复调用，仍失败则不得下载。
 
-计划阶段模型调用失败（任何 `BailianError`）走确定性兜底（QED-068-2）：种子取 `goal`，为空则取
+计划阶段模型调用失败（任何 `PaperAdvisorError`）走确定性兜底（QED-068-2）：种子取 `goal`，为空则取
 `profile.topics` 首个非空项（单行化、≤120 字符），生成 `seed`、`recent advances <seed>`、
 `open challenges <seed>` 三组，分类取 `allowed_categories[0]`、理由 `deterministic fallback`，
 兜底计划同样过应用层校验；种子全空时原异常照上抛。兜底不新增模型调用，失败调用照常落
 `qed_llm_calls`（max_tokens 预算见 QED-072 预算表，不在此写死）。
 
-## 百炼边界
+## 模型链路边界
 
-默认使用 DashScope OpenAI-compatible `chat/completions` 和 `qwen-plus`，`temperature=0`。任务最多调用 6 次，单次默认超时 60 秒；模型调用经 `llm_client.py` 兼容层（QED-037）：`local` 直连（密钥 `API_KEY`，自身 `.env` → 根 `.env` 兜底）或 `qed-engine` 经 8900 网关，密钥不进入 Settings 表示、TOML、日志或报告。
+默认 `qed-engine` 模式（QED-074 DL-1）：经 8900 网关调用本地 `qwen/qwen3.5-9b`，本仓不接触密钥。备用通路为 DashScope OpenAI-compatible `chat/completions`（`local`/`api`，显式切换后生效，用自身 `.env` 的 `API_KEY`），两条路径共用 `llm_client.py` 兼容层、同一套 prompt 与校验器，`temperature=0`。任务最多调用 6 次，单次默认超时 300 秒；`qed_llm_calls` 以 `service/mode/provider/model` 区分两侧留痕（DL-4）。密钥不进入 Settings 表示、TOML、日志或报告。
 
 自动测试只能使用假顾问或 `httpx.MockTransport`，不得访问真实模型或 arXiv。
 模型正文按**形态容错三档**解析（`llm_json.loads_model_json`：直解→剥 ` ``` ` 围栏→最外层 `{}`/`[]` 切片），容错只治形态不改契约——围栏内的越界分类、超组数等仍由模板校验器判失败并走一次 repair；三档都取不出可用 JSON 才抛错。

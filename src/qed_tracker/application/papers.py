@@ -14,7 +14,7 @@ from qed_tracker.db.selection_repository import SelectionStore
 from qed_tracker.inventory import raw_general_dir
 from qed_tracker.models import Candidate, PaperAssessment, PaperProfile, PaperSearch, ResourceKind, ResourceRecord
 from qed_tracker.profiles import CATEGORY_PATTERN
-from qed_tracker.providers.bailian import BailianError
+from qed_tracker.providers.paper_advisor import PaperAdvisorError
 
 MAX_SEARCHES = 4
 MAX_CANDIDATES = 40
@@ -146,7 +146,7 @@ class PaperService:
             return self.advisor, False
         if self.advisor_factory is not None:
             return self.advisor_factory(), True
-        raise ValueError("论文推荐需要配置百炼顾问")
+        raise ValueError("论文推荐需要配置模型顾问")
 
     def recommend(
         self,
@@ -200,7 +200,7 @@ class PaperService:
             try:
                 searches = advisor.plan(profile, goal, allowed)
                 plan_source = "llm"
-            except BailianError as exc:
+            except PaperAdvisorError as exc:
                 # QED-068-2：模型计划不可得时走确定性 seed 兜底；无 seed 时原异常上抛。
                 seed = self._fallback_seed(goal, profile)
                 if seed is None:

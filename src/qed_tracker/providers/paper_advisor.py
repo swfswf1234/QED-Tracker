@@ -1,4 +1,4 @@
-"""通过百炼文本模型生成论文检索计划并评估 arXiv 候选。
+"""通过本地/云端文本模型生成论文检索计划并评估 arXiv 候选。
 
 模型调用经 llm_client.py 兼容层（QED-037）：local 直连 dashscope qwen / qed-engine 经
 8900 网关 /llm/text；本类对外 API 不变。
@@ -30,7 +30,7 @@ TERM_MAX_CHARS = 200
 """单条检索词硬顶（QED-068-2 清洗规则：超长截断，不整条丢弃）。"""
 
 
-class BailianError(RuntimeError):
+class PaperAdvisorError(RuntimeError):
     pass
 
 
@@ -63,7 +63,7 @@ def _clean_plan_value(value: object) -> object:
     return {**value, "searches": searches}
 
 
-class BailianPaperAdvisor:
+class LlmPaperAdvisor:
     contract_version = "paper-selection-v1"
 
     def __init__(
@@ -164,18 +164,18 @@ class BailianPaperAdvisor:
             try:
                 return validate(loads_model_json(repaired))
             except (json.JSONDecodeError, ValueError, TypeError) as exc:
-                raise BailianError(f"百炼结构化响应无效：{exc}") from first_error
+                raise PaperAdvisorError(f"结构化响应无效：{exc}") from first_error
 
     def _complete(self, messages: list[dict[str, str]], *, template_id: str) -> str:
         if not self.llm_client.is_gateway and not self.llm_client.configured:
-            raise BailianError("未配置 API_KEY（可在自身 .env 或根 .env 提供）")
+            raise PaperAdvisorError("未配置 API_KEY（可在自身 .env 或根 .env 提供）")
         if self.calls >= self.call_budget:
-            raise BailianError("已达到论文推荐模型调用预算")
+            raise PaperAdvisorError("已达到论文推荐模型调用预算")
         self.calls += 1
         try:
             content = self.llm_client.complete(messages, prompt_template=template_id)
         except LlmClientError as exc:
-            raise BailianError(str(exc)) from exc
+            raise PaperAdvisorError(str(exc)) from exc
         self.usages.append(self.llm_client.last_usage)
         self.response_hashes.append(hashlib.sha256(content.encode("utf-8")).hexdigest())
         return content

@@ -68,8 +68,8 @@ flowchart TB
         SCRIPTS2["scripts/：服务托管"]
     end
     subgraph APP["应用层"]
-        EXP["探索线 prompt_lab/：DomainPipeline / CoursePipeline<br/>+ templates.py（domain@v4/courses@v8/tutorials@v2）<br/>+ priors.py + providers/explore_advisor.py"]
-        DWN["下载线：application/books.py、papers.py、resources.py、<br/>book_fetch.py（自动取书任务）+ providers/（books 四来源/<br/>arxiv/bailian/book_advisor）+ downloader.py + inventory.py（数据根布局/staging 清扫）"]
+        EXP["探索线 prompt_lab/ + application/tutorial_pool.py：DomainPipeline / CoursePipeline（五步链）<br/>+ templates.py（domain@v9/courses@v9/nominations@v4/tutorials@v5）<br/>+ priors.py + providers/explore_advisor.py"]
+        DWN["下载线：application/books.py、papers.py、resources.py、<br/>book_fetch.py（自动取书任务）+ providers/（books 四来源/<br/>arxiv/paper_advisor/book_advisor）+ downloader.py + inventory.py（数据根布局/staging 清扫）"]
         MLN["主链路：courses.py（qed_course 课程体系）<br/>+ main_line/advisor.py（LLM 预填）<br/>+ cli.py mainline/books（条目落 qt_knowledge/qt_books）"]
         IMP["导入：application/knowledge_import.py（manual@v1 领域 + 数据文件版课程校验）"]
     end
@@ -147,11 +147,12 @@ QED-Tracker 可**独立运行**，也可作为 QED-Engine 体系的**组件运�
 | `models.py` | 定义候选、目录目标、论文目标与评分、匹配结果、资源记录与下载方案链接（`Candidate.links`）。 |
 | `application/` | 分别编排 books、papers 和 resources 用例；不实现外部协议。 |
 | `application/book_fetch.py` | 五阶段取书编排（QED-050-D）：检索→确认（预筛→enrich→LLM）→候选级预算下载→staging 机器验收→mark_owned 登记；书级 fetch + 教程级 fetch_tutorial（refs 聚合、排除 owned、顺序逐书），全部失败转人工指引。 |
+| `application/tutorial_pool.py` | 课程五步链确定性中段（QED-084）：`build_pool` 按书名+作者+语言逐本证真（`line_id` 编码教程号与侧别）、`assess_shape` 三问判形（入门档/全面档/习题侧）、`nudge_from` 补提名入参；只检索与证真，不写资源事实。 |
 | `application/knowledge_import.py` | 手动领域导入校验器（manual@v1）：领域/课程知识 JSON 契约校验，供 `POST /domains/import` 端点与 CLI 复用。 |
 | `application/domain_file.py` | 领域/课程探索 JSON 文件读写层：`raw/<domain_id>/domains.json`、`raw/<domain_id>/courses.json`、`raw/<domain_id>/<course_id>/tutorials.json` 的幂等写入与读取（覆盖前供确认视图与 confirm 双分支消费）；已完成收口（QED-061）：domains.json 反写最终课程、courses.json 删除、tutorials.json 就地定稿。 |
-| `prompt_lab/` | 探索管线工作台：DomainPipeline（领域→课程两步，courses@v8 输出含 stage/prerequisites）/ CoursePipeline（tutorials@v2 单步）、模板注册表（domain@v4/courses@v8/tutorials@v2）与领域先验（priors.py）；dry-run 评估模式不写任何表。设计见[探索管线设计](../design/exploration-pipeline.md)。 |
+| `prompt_lab/` | 探索管线工作台：DomainPipeline（领域→课程两步，courses@v9 输出含 stage/prerequisites）/ CoursePipeline（五步链 nominations@v4 → 核验 → 三问 → 补提名 → tutorials@v5）、模板注册表（domain@v9/courses@v9/nominations@v4/tutorials@v5）与领域先验（priors.py）；dry-run 评估模式不写任何表。设计见[探索管线设计](../design/exploration-pipeline.md)。 |
 | `providers/` | 搜索外部来源并解析候选或下载地址，不写正式文件；libgen_li 为发现专用来源（恒 `metadata_only`）。 |
-| `providers/book_advisor.py` | 百炼书籍顾问：检索词变体（book-query/variants@v1）与候选确认评估（book-confirm/assess@v1，可审阅，不写资源事实）。 |
+| `providers/book_advisor.py` | 书籍模型顾问（类名 `LlmBookAdvisor`）：检索词变体（book-query/variants@v1）与候选确认评估（book-confirm/assess@v1，可审阅，不写资源事实）。 |
 | `matching.py` | 对冻结目录执行保守的标题、作者、语言和版本匹配。 |
 | `downloader.py` | 处理从头重试、PDF 校验、SHA-256 和原子落盘；`accept_pdf` 机器验收门（页数/大小硬门槛 + 文本层软信号）。 |
 | `inventory.py` | 数据根布局访问器（`raw_course_dir`/`raw_general_dir`/`downloads_tmp_dir`）+ staging 年龄清扫（`sweep_downloads`）。`Inventory` 类、单资源 JSON 与 `manifest.jsonl` 均已退役（QED-071 B 轮 / A 轮 D3 传输留痕判废）。 |
@@ -226,7 +227,7 @@ PDF 路径可以变化，内容身份固定为 `sha256:<digest>`，落在 `qt_bo
 | 4. 不隐式扫描数据根，导入只接受数据根内显式路径、不移动不删除原件 | 符合 | `application/resources.py`/`book_fetch.py`（`relative_to` 校验）、`cli.py`（无 scan 入口）；`tests/test_data_layout.py`、`tests/test_book_api.py` |
 | 5. 包内目录是可选输入；`math-qe` 永久标记 `frozen` | 符合 | `catalog.py` + `catalogs/math-qe.json`（status=frozen）；`tests/test_config_catalog_matching.py` |
 | 6. 登记顺序落盘 → `qt_books`（含内容身份三列）→ `qt_sources`，任一步失败可重放 | 符合 | `db/knowledge_repository.py`（add_source/mark_owned/set_content_identity 幂等）；`tests/test_knowledge_repository.py`、`tests/test_knowledge_api.py`、`tests/test_reconcile.py` |
-| 7. LLM 只生成检索计划与可审阅评分，不写资源事实、不自动下载 | 符合 | `providers/bailian.py`/`book_advisor.py` 只产出评估；`tests/test_bailian_advisor.py`、`tests/test_paper_application.py` |
+| 7. LLM 只生成检索计划与可审阅评分，不写资源事实、不自动下载 | 符合 | `providers/paper_advisor.py`/`book_advisor.py` 只产出评估；`tests/test_paper_advisor.py`、`tests/test_paper_application.py` |
 | 8. 长操作经后台任务（并发上限 2）轮询；轻量状态迁移同步；非法迁移 409 | 符合 | `api/main.py` + `api/tasks.py`；`tests/test_api.py`、`tests/test_knowledge_api.py` |
 | 8901 服务端口与 `/api/v1` 前缀（根仓库 ADR 0002） | 符合 | `api/main.py`（FastAPI 8901）；`tests/test_api.py` |
 | 数据根默认 `dataset/qed-tracker/`（raw/meta/tmp 布局，根仓库 dataset-conventions） | 符合 | `config.py` 默认值与路径解析；`tests/test_data_layout.py` |

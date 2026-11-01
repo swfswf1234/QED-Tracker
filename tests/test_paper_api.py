@@ -1,6 +1,6 @@
 """QED-068 B 步：论文探索服务化四端点与 adopt 书本化（8901 HTTP 面）。
 
-默认测试不访问公网：arXiv 提供者与百炼顾问都是注入的假实现；库用临时 SQLite。
+默认测试不访问公网：arXiv 提供者与论文顾问都是注入的假实现；库用临时 SQLite。
 契约正本=本仓 `docs/plans/2026-09-14-paper-pipeline-alignment.md`「B 步设计节点」节。
 """
 

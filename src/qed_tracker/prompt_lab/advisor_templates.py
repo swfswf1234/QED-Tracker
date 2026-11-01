@@ -7,7 +7,7 @@
 - book-query/variants@v1：书级兜底检索词变体（QED-050 阶段1，≤N 条）；
 - book-confirm/assess@v1：书级候选逐条确认（QED-050 阶段2，verdict 两值）；
 - mainline-prefill/prefill@v1：主链路教材条目预填（评价 + 下载建议）。
-- paper-plan/plan@v2：arXiv 论文检索计划（QED-074 W-2 自 `providers/bailian.py` 迁入；
+- paper-plan/plan@v2：arXiv 论文检索计划（QED-074 W-2 自 `providers/paper_advisor.py` 迁入；
   QED-068-2 S3 在册改写升代 v2——新增查询纪律：每词组 1~3 个英文词、禁整句、禁堆叠名词短语、一次成型）；
 - paper-plan/assess@v1：论文候选逐篇评分（QED-074 W-2 迁入；2026-09-30 裁决 S3 不升代）。
 

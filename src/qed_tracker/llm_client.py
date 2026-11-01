@@ -10,7 +10,7 @@ direct 成功后写根仓库 `qed_llm_calls` 调用记录（`service=qed_tracker
 `provider=qwen`、`endpoint=text`），DB 不可达时降级记日志不抛；gateway 模式由网关统一
 写表，本层不重复写。表结构契约以根仓库 llm-gateway-and-model-management.md 为准。
 
-业务调用方（bailian.py / book_advisor.py / main_line/advisor.py）统一经本层调用，
+业务调用方（paper_advisor.py / book_advisor.py / main_line/advisor.py）统一经本层调用，
 对外 API 不变。自带客户端按模式定 `trust_env`：gateway＝False（8900 是本机回环，继承系统
 代理会被劫持并返回 502），direct＝默认（公网厂商可能需要代理）；注入客户端不覆盖。
 """

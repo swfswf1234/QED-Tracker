@@ -67,8 +67,8 @@ from qed_tracker.prompt_lab.pipeline import (
 )
 from qed_tracker.prompt_lab.templates import DEFAULT_SCOPE
 from qed_tracker.providers import ArxivProvider, create_book_providers
-from qed_tracker.providers.bailian import BailianPaperAdvisor
-from qed_tracker.providers.book_advisor import BailianBookAdvisor
+from qed_tracker.providers.book_advisor import LlmBookAdvisor
+from qed_tracker.providers.paper_advisor import LlmPaperAdvisor
 
 FRONTEND_ORIGINS = ("http://127.0.0.1:8903", "http://localhost:8903")
 
@@ -89,7 +89,6 @@ class Application:
         papers_provider=None,
         paper_advisor=None,
         downloader=None,
-        advisor=None,
         knowledge_repository=None,
     ):
         self.settings = settings
@@ -153,32 +152,17 @@ class Application:
             papers_provider or ArxivProvider(retries=settings.retries),
             self.resources,
             advisor=paper_advisor,
-            advisor_factory=(lambda: BailianPaperAdvisor(**paper_advisor_kwargs)) if paper_advisor_kwargs else None,
+            advisor_factory=(lambda: LlmPaperAdvisor(**paper_advisor_kwargs)) if paper_advisor_kwargs else None,
             session_factory=factory,
             # ⑤′ 论文无默认桶：落位领域须已在 qed_domain 登记（无库时只要求显式非空）。
             domain_exists=(
                 (lambda domain_id: domain_repo.get_domain(domain_id) is not None) if domain_repo is not None else None
             ),
         )
-        if advisor is None and settings.llm_configured:
-            advisor = BailianBookAdvisor(
-                api_key=llm_api_key(),
-                model=settings.llm_model,
-                base_url=settings.llm_base_url,
-                timeout=settings.llm_timeout_seconds,
-                call_budget=settings.llm_call_budget,
-                max_tokens=settings.llm_max_tokens,
-                api_select=settings.api_select,
-                gateway_url=settings.llm_gateway_url,
-                engine=self._db_engine,
-            )
-        self.advisor = advisor
 
     def close(self) -> None:
         self.books.close()
         self.papers.close()
-        if self.advisor is not None:
-            self.advisor.close()
         if self._db_engine is not None:
             self._db_engine.dispose()
 
@@ -199,7 +183,6 @@ def create_app(
     paper_advisor=None,
     downloader=None,
     extra_handlers: dict[str, Any] | None = None,
-    advisor=None,
     knowledge_repository: KnowledgeRepository | None = None,
     book_service_factory=None,
 ) -> FastAPI:
@@ -209,7 +192,6 @@ def create_app(
         papers_provider=papers_provider,
         paper_advisor=paper_advisor,
         downloader=downloader,
-        advisor=advisor,
         knowledge_repository=knowledge_repository,
     )
     def _advisor_kwargs() -> dict[str, Any]:
@@ -236,7 +218,7 @@ def create_app(
         """每次 fetch 新建书级 advisor 实例（L6 裁决：budget 隔离；预算 = QED_BOOK_LLM_BUDGET）。"""
         if not settings.llm_configured:
             return None
-        return BailianBookAdvisor(
+        return LlmBookAdvisor(
             api_key=llm_api_key(),
             model=settings.llm_model,
             base_url=settings.llm_base_url,
@@ -293,7 +275,7 @@ def create_app(
         )
 
     def _domain_explore_handler(params: dict[str, Any], progress) -> dict[str, Any]:
-        """domain_explore 后台任务：LLM 探索领域（只跑 domain@v4）→ 结果写入 domains.json → 已生成。"""
+        """domain_explore 后台任务：LLM 探索领域（只跑 domain@v9）→ 结果写入 domains.json → 已生成。"""
         domain_id = str(params.get("domain_id", "")).strip()
         if not domain_id:
             raise ValueError("domain_id 必填")
@@ -397,7 +379,7 @@ def create_app(
         if course_row is None:
             raise ValueError(f"课程不存在：{course_id}")
         progress(10, "初始化管线")
-        pipeline = CoursePipeline(**_advisor_kwargs())
+        pipeline = CoursePipeline(**{**_advisor_kwargs(), "proxy": settings.proxy})
         try:
             course_data = {
                 "course_id": course_row.course_id,
@@ -407,7 +389,13 @@ def create_app(
                 "prerequisites": course_row.prerequisites or [],
                 "note": course_row.description or "",
             }
-            report = pipeline.explore(course_data, domain_name=course_row.domain_id, mode=mode)
+            # 先验（教材偏好）按领域名取，传 domain_id 会永远落空（2026-10-26 实测裁决）
+            domain_row = repo.get_domain(course_row.domain_id)
+            report = pipeline.explore(
+                course_data,
+                domain_name=(domain_row.name if domain_row else course_row.domain_id),
+                mode=mode,
+            )
         except PipelineError as exc:
             repo.update_course(course_id, exploration_stage="待确认",
                                explore_pending={"kind": "error", "error": str(exc)})
@@ -788,6 +776,7 @@ def create_app(
             "name": domain.name,
             "description": domain.description,
             "level": domain.level,
+            "scope": domain.scope,
             "classic_tracks": domain.classic_tracks or [],
             "exploration_stage": domain.exploration_stage,
             "path_results": domain.path_results,
@@ -1447,6 +1436,23 @@ def create_app(
         )
         return row.to_dict()
 
+    @fastapi_app.patch("/api/v1/books/{book_id}")
+    def patch_book(book_id: str, payload: dict[str, Any] = _EMPTY_BODY) -> dict[str, Any]:
+        """书级扩展槽更新（承接根仓库 REQ-121）：仅 `meta` 可写且**按键合并**，书级简介键位＝`meta.intro`。
+
+        其余书目事实列不经本端点改写；GET /books 的 to_dict() 全列透传即消费侧读位。
+        """
+        if "meta" not in payload:
+            raise api_error(422, "INVALID_PARAMS", "本端点仅接受 meta（对象）")
+        meta = payload.get("meta")
+        if not isinstance(meta, dict):
+            raise api_error(422, "INVALID_PARAMS", "meta 必须为对象")
+        try:
+            row = _kn(app).update_book_meta(book_id, meta)
+        except KeyError:
+            raise api_error(404, "BOOK_NOT_FOUND", f"书籍不存在：{book_id}") from None
+        return row.to_dict()
+
     @fastapi_app.get("/api/v1/books/{book_id}/sources")
     def book_sources(book_id: str) -> list[dict[str, Any]]:
         repo = _kn(app)
@@ -1713,7 +1719,7 @@ def create_app(
     def course_prompt_explore_dry_run(
         course_id: str, payload: dict[str, Any] = _EMPTY_BODY
     ) -> dict[str, Any]:
-        """课程教材探索 dry-run（QED-047，A1）：同步单步 tutorials@v2，不写任何表。"""
+        """课程教材探索 dry-run（QED-047，A1）：同步跑五步链（提名→核验→三问→整理），不写任何表。"""
         mode = str(payload.get("mode", "")).strip() or "direct"
         if mode not in ("direct", "text", "doc"):
             raise api_error(400, "INVALID_PARAMS", "mode 必须为 direct/text/doc")
@@ -1725,12 +1731,15 @@ def create_app(
             raise api_error(404, "COURSE_NOT_FOUND", f"课程不存在：{course_id}")
         try:
             # dry-run 不写任何表：engine 置 None，避免在同步 handler 中复用共享 DB 引擎（联调 2026-08-28）
-            pipeline = CoursePipeline(**{**_advisor_kwargs(), "engine": None})
+            pipeline = CoursePipeline(**{**_advisor_kwargs(), "engine": None, "proxy": settings.proxy})
         except Exception as exc:  # noqa: BLE001 - 初始化失败统一映射
             raise api_error(409, "LLM_UNAVAILABLE", f"管线初始化失败：{exc}") from exc
+        # 先验按领域名取，传 domain_id 会永远落空（与 course_explore 后台任务同口径）
+        domain_row = repo.get_domain(course_row.domain_id)
         try:
             report = pipeline.explore(
                 course_row.to_dict(),
+                domain_name=(domain_row.name if domain_row else ""),
                 mode=mode,
                 ref_text=str(payload.get("ref_text", "")),
                 ref_doc_path=str(payload.get("ref_doc_path", "")),
@@ -1744,7 +1753,7 @@ def create_app(
         return {"dry_run": True, "report": report, "calls": list(pipeline.step_calls)}
 
     def _validate_adopt_tutorials(payload: dict[str, Any]) -> list[dict[str, Any]]:
-        """A2 轻校验：新契约（tutorials@v2 输出格式）。"""
+        """A2 轻校验：新契约（tutorials@v5 输出格式）。"""
         source = str(payload.get("source", "explore")).strip() or "explore"
         if source not in ("explore", "manual"):
             raise api_error(422, "INVALID_PARAMS", "source 必须为 explore（默认）或 manual")
@@ -1764,8 +1773,8 @@ def create_app(
             if position not in ("beginner", "intermediate", "advanced", "comprehensive", "elective"):
                 raise api_error(422, "INVALID_PARAMS", f"tutorials[{i}].position 值域错误")
             intro = str(item.get("intro", "")).strip()
-            if not intro or len(intro) < 120:
-                raise api_error(422, "INVALID_PARAMS", f"tutorials[{i}].intro 至少 120 字")
+            if not intro or len(intro) < 100:
+                raise api_error(422, "INVALID_PARAMS", f"tutorials[{i}].intro 至少 100 字")
             textbook_ref = item.get("textbook_ref", [])
             if not isinstance(textbook_ref, list) or not textbook_ref:
                 raise api_error(422, "INVALID_PARAMS", f"tutorials[{i}].textbook_ref 必须是非空数组")

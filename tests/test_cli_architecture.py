@@ -210,8 +210,11 @@ def test_production_package_has_no_removed_runtime_dependencies():
     # qed067_gateway_smoke.py = QED-067-1 人工冒烟件（默认测试不触网，见 code-map 登记）。
     # qed068_alter_book_kind.py = QED-068 A 步人工迁移件（qt_books 加 kind/course_id：
     # 备份→ALTER→核验，红线顺序见 docs/architecture/database-design.md；不触网）。
+    # qed072a_dual_chain.py = QED-072-A A-6 双链路同 payload 对比件（默认只跑本地半程，
+    # API 半程需 --allow-api 显式授权；见 docs/plans/2026-11-01-llm-chain-residuals.md）。
     assert set((root / "scripts").rglob("*.py")) == {
         root / "scripts" / "qed_tracker_service.py",
         root / "scripts" / "qed067_gateway_smoke.py",
         root / "scripts" / "qed068_alter_book_kind.py",
+        root / "scripts" / "qed072a_dual_chain.py",
     }
