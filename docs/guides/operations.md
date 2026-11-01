@@ -135,7 +135,7 @@ qed-tracker domains explore 高等数学 --mode text --ref-text "用户探索笔
 qed-tracker domains explore 高等数学 --confirm-name 高等数学
 ```
 
-- 管线为两步（`domain@v4` 领域校验与探索 → `courses@v8` 核心课程+层级+先修），输出与
+- 管线为两步（`domain@v9` 领域校验与探索 → `courses@v9` 核心课程+层级+先修），输出与
   `docs/knowledge/` 领域标准答案同构（每门课 stage/prerequisites 内联）；真实耗时约 1~3 分钟。
 - `--mode text`（配 `--ref-text`）或 `--mode doc`（配 `--ref-doc <路径>`）可注入用户参考材料。
 - **名称确认流**：当输出 `领域名称需要人工确认` 时，核对建议名后带
@@ -181,7 +181,7 @@ qed-tracker domains explore 高等数学 --confirm-name 高等数学
 
 | 冒烟项 | 方式 | 结果 | 明细 |
 | --- | --- | --- | --- |
-| 领域探索 `高等数学` | CLI `qed-tracker --json domains explore 高等数学` | ✅ 退出码 0，132s | 完整报告：领域 + 12 门课程（mathematical_analysis / advanced_algebra / probability_and_statistics /…），`calls` domain@v4 + courses@v8 |
+| 领域探索 `高等数学` | CLI `qed-tracker --json domains explore 高等数学` | ✅ 退出码 0，132s | 完整报告：领域 + 12 门课程（mathematical_analysis / advanced_algebra / probability_and_statistics /…），`calls` domain@v9 + courses@v9 |
 | 领域探索 `高等数学` | API `POST /api/v1/prompt-explores/dry-run` | ✅ HTTP 200，104.7s | 同报告，`confirmation_required=false` |
 | 课程探索 `math_analysis` | API `POST /api/v1/courses/math_analysis/prompt-explores/dry-run` | ✅ HTTP 200，135.9s | 4 套方案（教程1~4，position 五档，textbook_ref/exercise_ref/parallel_ref 齐全），`calls` tutorials@v2 |
 

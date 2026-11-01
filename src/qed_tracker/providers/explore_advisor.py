@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, TypeVar
@@ -24,6 +25,14 @@ from qed_tracker.llm_client import LlmClient, LlmClientError
 T = TypeVar("T")
 
 REF_TEXT_LIMIT = 8000  # 参考文本截断上限（L2 裁决），超出附 truncated 标记
+
+_FENCE = re.compile(r"^\s*```(?:json)?\s*\n?(.*?)\n?\s*```\s*$", re.DOTALL)
+
+
+def _loads(content: str) -> Any:
+    """解析模型 JSON：修复重试常把对象包进 ```json 围栏，先剥一层再解析。"""
+    match = _FENCE.match(content or "")
+    return json.loads(match.group(1) if match else content)
 
 
 class ExploreAdvisorError(RuntimeError):
@@ -59,7 +68,7 @@ class ExploreAdvisorBase:
     """共享骨架：LlmClient 组装、_structured 校验+一次修复重试、审计留存。"""
 
     contract_version = "explore-v1"
-    template_id = ""  # prompt 模板编号（子类覆盖，如 "course-explore/tutorials@v1"）
+    template_id = ""  # prompt 模板编号（子类覆盖，如 "course-explore/tutorials@v5"）
     repair_note = "修复给定响应，使其成为符合原契约的严格 JSON。只输出 JSON。"
 
     def __init__(
@@ -68,7 +77,7 @@ class ExploreAdvisorBase:
         api_key: str,
         model: str = "qwen-plus",
         base_url: str = "https://dashscope.aliyuncs.com/compatible-mode/v1",
-        timeout: float = 60.0,
+        timeout: float = 300.0,
         call_budget: int = 6,
         max_tokens: int = 4096,
         client: httpx.Client | None = None,
@@ -109,7 +118,7 @@ class ExploreAdvisorBase:
         except LlmClientError as exc:
             raise ExploreAdvisorError(str(exc)) from exc
         try:
-            return validate(json.loads(content))
+            return validate(_loads(content))
         except (json.JSONDecodeError, ValueError, TypeError) as first_error:
             repair = [
                 {"role": "system", "content": self.repair_note},
@@ -120,7 +129,7 @@ class ExploreAdvisorBase:
             except LlmClientError as exc:
                 raise ExploreAdvisorError(str(exc)) from exc
             try:
-                return validate(json.loads(repaired))
+                return validate(_loads(repaired))
             except (json.JSONDecodeError, ValueError, TypeError) as exc:
                 raise ExploreAdvisorError(f"探索结构化响应无效：{exc}") from first_error
 

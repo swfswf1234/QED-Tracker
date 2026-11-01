@@ -197,6 +197,20 @@ def test_course_explore_handler_writes_pending(client, repo):
     assert pending["tutorials"][0]["set_no"] == "1"
 
 
+def test_course_explore_handler_passes_domain_name_not_id(client, repo):
+    """段3 先验按领域名取：handler 必须传领域名（传 domain_id 时 textbook_preference 永不命中）。"""
+    test_client, app = client
+    real_handler = app._manager.handlers["course_explore"]
+
+    with patch("qed_tracker.api.main.CoursePipeline") as MockPipeline:
+        mock_instance = MockPipeline.return_value
+        mock_instance.explore.return_value = _fake_tutorials_report()
+        mock_instance.step_calls = []
+        real_handler({"course_id": "c01", "mode": "direct"}, lambda v, m: None)
+
+    assert MockPipeline.return_value.explore.call_args.kwargs["domain_name"] == "数学"
+
+
 def test_course_explore_handler_not_found(client, repo):
     """course_explore 后台任务：课程不存在 → 抛出 ValueError。"""
     test_client, app = client

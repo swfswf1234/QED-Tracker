@@ -101,7 +101,7 @@
   不访问公网、不读取真实数据根。
 - 探索管线（`prompt_lab/`）：领域/课程 dry-run 不写任何表（engine 置 None），唯一痕迹是
   `qed_llm_calls` 审计；LLM 输出只经模板 `validate` + 跨步一致性校验，模型不写资源事实；
-  长输出（courses@v8 / tutorials@v2）需 `max_tokens ≥ 16384`（`DomainPipeline`/`CoursePipeline`
+  长输出（courses@v9 / tutorials@v5）需 `max_tokens ≥ 16384`（`DomainPipeline`/`CoursePipeline`
   已强制下限，`settings.llm_max_tokens`=4096 会 `finish_reason=length` 截断）。
 
 ## 验证门禁

@@ -84,7 +84,7 @@ class QedDomain(Base):
     domain_id: Mapped[str] = mapped_column(String(64), primary_key=True, comment="领域标识（主键，创建后不可改值）")
     name: Mapped[str] = mapped_column(String(100), nullable=False, comment="领域名称")
     description: Mapped[str] = mapped_column(Text(), nullable=False, comment="学科介绍")
-    level: Mapped[str] = mapped_column(String(50), nullable=False, default="", comment="默认学习层级（如 本科；管线 domain@v4 输出）")
+    level: Mapped[str] = mapped_column(String(50), nullable=False, default="", comment="默认学习层级（如 本科；管线 domain@v9 输出）")
     scope: Mapped[str] = mapped_column(Text(), nullable=False, default="", comment="学科知识边界描述（当前管线不输出，恒空）")
     exploration_stage: Mapped[str] = mapped_column(String(20), nullable=False, default="未开始", comment="流程状态")
     classic_tracks: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list, comment="课程方向")

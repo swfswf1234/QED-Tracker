@@ -1332,7 +1332,7 @@ def _mainline_impl(args, repo: KnowledgeRepository, settings: Settings) -> int:
         return 0
 
     if args.mainline_command == "review":
-        # 定稿 = 状态迁移 draft → confirmed（refs/简介已在采纳时落行，tutorials@v2 契约）
+        # 定稿 = 状态迁移 draft → confirmed（refs/简介已在采纳时落行，tutorials@v5 契约）
         knowledge = repo.get_knowledge(args.knowledge_id)
         if knowledge is None:
             _print({"error": f"教程不存在：{args.knowledge_id}"}, True) if args.json else print(
