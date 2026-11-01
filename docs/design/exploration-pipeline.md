@@ -3,7 +3,7 @@
 设计状态：Accepted
 实现状态：In Progress
 确认状态：已确认
-最后更新：2026-11-01
+最后更新：2026-11-02
 关联代码：`src/qed_tracker/prompt_lab/`（pipeline/templates/priors）、`src/qed_tracker/providers/explore_advisor.py`、`src/qed_tracker/application/domain_file.py`（domains.json/courses.json/tutorials.json 读写与已完成收口）、`src/qed_tracker/api/main.py`（探索段）、`src/qed_tracker/cli.py`（domains explore）
 关联测试：`tests/test_prompt_lab.py`、`tests/test_prompt_lab_course.py`、`tests/test_tutorial_pool.py`、`tests/test_prompt_lab_api.py`、`tests/test_task_handlers.py`、`tests/test_cli_domains_explore.py`
 关联 ADR：[ADR 0001](../adr/0001-tracker-service-architecture.md)
@@ -290,7 +290,7 @@ dry-run **不落盘**（只同步返回报告）；落盘发生在 run 后台任
       "set_no": "1",
       "name": "教程1：比廷杰《微积分及其应用》",
       "position": "beginner",
-      "intro": "…120字以上…",
+      "intro": "…100字以上…",
       "textbook_ref": [...],
       "exercise_ref": null,
       "parallel_ref": null
