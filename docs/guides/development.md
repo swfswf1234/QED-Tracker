@@ -1,7 +1,7 @@
 # 开发指南
 
 状态：Current
-最后更新：2026-09-11
+最后更新：2026-11-18
 
 本指南保存 QED-Tracker **怎么开发**：流程、步骤与边界。事实分工如下——
 
@@ -52,6 +52,13 @@
 > 不敏感，历史文档中的 `QED_env` 指向同一环境）。配置直读根仓库 `.env` 的 `QED_*` 变量，无根
 > `.env` 时使用内置最小默认值，详见[操作指南](operations.md)。
 
+> **缓存与构建产物政策（2026-11-18 用户裁决）**：仓库根目录不产生开发缓存目录——pytest 经
+> `pyproject.toml` 的 `addopts = "-p no:cacheprovider"` 关断缓存（`--lf/--ff/--sw` 快捷重跑随之停用，
+> 本仓无消费方）；ruff 的 `cache-dir` 指 `tmp/.ruff_cache`（缓存若必存只落临时区）；build backend
+> 由 setuptools 换 hatchling，editable 安装不再生成 src/ 下的 egg-info 构建残留（原
+> src/qed_tracker.egg-info 已删除、不再产生）。三类产物对服务
+> 运行面零消费（版本号读硬编码 `__version__`，包数据随源码目录读取），安装命令不变。
+
 ## 开发流程（六步）
 
 每项目独立走六步；变更边界判据见根 [AGENTS.md](../../AGENTS.md)「变更分级与边界」。技能只做薄
@@ -62,13 +69,18 @@
 | 1 进场读必读 | 读状态快照、台账与相关标准 | 交付任务、定优先级 | [project-status](../trackers/project-status.md)、[todo](../trackers/todo.md)、[standards](../standards/index.md) | `qed-intake` |
 | 2 定级 | 判变更对象与风险分类，给出方案 | **拍板定级**（未定级不实施） | 根 [AGENTS.md](../../AGENTS.md)、[todo 规则](../trackers/todo.md) | `qed-intake` |
 | 3 立项 | 写 `plans/` 计划 + todo 登记 | **评审计划** | [doc-governance](../standards/doc-governance.md) | `qed-plan` |
-| 4 实现 | 用 code-map 定位模块，先测试后实现（TDD） | 抽查/评审 | [code-map](../architecture/code-map.md)、`design/`、[testing](../standards/testing.md) | `qed-implement` |
+| 4 实现 | 用 code-map 定位模块，先测试后实现（TDD） | 抽查/评审 | [code-map](../architecture/code-map.md)、`design/`、[testing](../standards/testing.md) | `qed-implement`；改中文文案配 `cjk-safe-edit-and-verify`，私有表加列配 `qed-db-alter-redline-window`，缺陷定位配 `systematic-debugging` |
 | 5 验证 | 跑完整门禁，整理证据 | **验收** | [testing](../standards/testing.md)、[local-dev](../standards/local-dev.md) | `verification-before-completion` |
-| 6 收尾 | 计划两态判定、todo 移 `completed.md`、同步设计/架构/索引 | **确认关闭** | [doc-governance](../standards/doc-governance.md) | `qed-closeout` |
+| 6 收尾 | 计划两态判定、todo 移 `completed.md`、同步设计/架构/索引 | **确认关闭** | [doc-governance](../standards/doc-governance.md) | `qed-closeout`；声称完成前配 `verification-before-completion`，大功能或合并前配 `requesting-code-review` |
 
-**标准映射机制**：全局工具层（`~/.config/opencode/` 的默认开发 agent 提示与 `qed-*` 技能）只引用
-「概念」（任务生命周期、文档治理、测试门禁、本地环境、模块映射），实际文件由
-根 [AGENTS.md](../../AGENTS.md)「标准映射」表定位，技能不硬编码本仓库路径。本仓库暂无独立
+**标准映射机制**：技能与工具层为 **Qoder 单端**（2026-10-20 起；opencode 接线层经用户授权取消，不立 ADR，
+机器级配置目录改名停用为 `~/.config/opencode.disabled-2026-10-20` 备查）。全局 L1 通用技能正本在机器级
+`~/.qoder/skills/`（由 Qoder 自动发现，无需清单配置），本仓 L2/L3 技能正本在 `.qoder/skills/`，agent 端
+直读正本、不持有副本。技能只引用「概念」（任务生命周期、文档治理、测试门禁、本地环境、模块映射）：
+不硬编码本仓库路径，不写单一 agent 端的专有工具名，`description` 值长 ≤200 字符（技能清单每会话全量注入，
+属常驻成本）。`.qoder/` 的版本控制取白名单形态 `.qoder/*` ＋ `!.qoder/skills/` ＋ `!.qoder/settings.json`——
+技能正本与权限边界入库，`scratch/`、`tmp/`、缓存等本机面继续忽略（目录模式必须改成内容模式，否则被排除
+目录的子项无法重新纳入）。实际文件由本仓 [AGENTS.md](../../AGENTS.md)「标准映射」表定位。本仓库暂无独立
 `task-lifecycle.md`，任务生命周期口径内联于 `AGENTS.md`「变更分级与边界」。
 
 ## 分支与提交
@@ -96,7 +108,7 @@
   不访问公网、不读取真实数据根。
 - 探索管线（`prompt_lab/`）：领域/课程 dry-run 不写任何表（engine 置 None），唯一痕迹是
   `qed_llm_calls` 审计；LLM 输出只经模板 `validate` + 跨步一致性校验，模型不写资源事实；
-  长输出（courses@v8 / tutorials@v2）需 `max_tokens ≥ 16384`（`DomainPipeline`/`CoursePipeline`
+  长输出（courses@v9 / tutorials@v5）需 `max_tokens ≥ 16384`（`DomainPipeline`/`CoursePipeline`
   已强制下限，`settings.llm_max_tokens`=4096 会 `finish_reason=length` 截断）。
 
 ## 验证门禁

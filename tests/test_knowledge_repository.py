@@ -1,8 +1,8 @@
 """五层模型（qt_knowledge/qt_books/qt_sources）状态机与渠道定向测试（SQLite 内存）。
 
-覆盖当前契约（QED-050-D 书库化 + QED-060 下载生命周期）：
+覆盖当前契约（QED-050-D 书库化 + QED-076 status/download_state 拆列）：
 - qt_knowledge 两态 draft→confirmed；
-- qt_books 选用四态 + 下载生命周期八态 + holding；
+- qt_books 选用四态（status）+ 下载生命周期五态（download_state，正交）+ holding；
 - mark_owned 唯一登记入口；course_closure 派生闭环；
 - QED-062 course_abbr（全名 + 超长缩略）。
 """
@@ -19,7 +19,7 @@ from qed_tracker.db.knowledge_repository import (
     KnowledgeRepository,
     _tutorial_knowledge_id,
 )
-from qed_tracker.db.models import Base, BookStatus, KnowledgeStatus, QedCourse, QedDomain
+from qed_tracker.db.models import Base, BookDownloadState, BookStatus, KnowledgeStatus, QedCourse, QedDomain
 
 
 @pytest.fixture
@@ -188,6 +188,7 @@ def test_knowledge_delete_preserves_referenced_books():
 def test_book_default_status_candidate(repo):
     book = _book(repo)
     assert book.status == BookStatus.CANDIDATE.value
+    assert book.download_state == BookDownloadState.NONE.value
     assert book.holding == "missing"
     assert book.book_id == "mathanalysis-b01"
 
@@ -196,12 +197,15 @@ def test_book_decide_then_download_verify(repo):
     book = _book(repo)
     repo.decide_book(book.book_id)
     repo.start_download(book.book_id)
-    repo.mark_owned(book.book_id, file_path="raw/math/math_analysis/x.pdf", status="downloaded")
+    # QED-076 拆列：status 恒 decided，下载态走 download_state
+    assert repo.get_book(book.book_id).status == BookStatus.DECIDED.value
+    repo.mark_owned(book.book_id, file_path="raw/math/math_analysis/x.pdf", download_state="downloaded")
     owned = repo.get_book(book.book_id)
-    assert owned.status == BookStatus.DOWNLOADED.value
+    assert owned.download_state == BookDownloadState.DOWNLOADED.value
+    assert owned.status == BookStatus.DECIDED.value
     assert owned.holding == "owned"
     verified = repo.verify_book(book.book_id)
-    assert verified.status == BookStatus.VERIFIED.value
+    assert verified.download_state == BookDownloadState.VERIFIED.value
 
 
 def test_book_fail_and_retry(repo):
@@ -209,9 +213,9 @@ def test_book_fail_and_retry(repo):
     repo.decide_book(book.book_id)
     repo.start_download(book.book_id)
     failed = repo.fail_download(book.book_id)
-    assert failed.status == BookStatus.FAILED.value
+    assert failed.download_state == BookDownloadState.FAILED.value
     retried = repo.start_download(book.book_id)
-    assert retried.status == BookStatus.DOWNLOADING.value
+    assert retried.download_state == BookDownloadState.DOWNLOADING.value
 
 
 def test_book_candidate_to_failed_forbidden(repo):
@@ -225,6 +229,7 @@ def test_book_cancel_resets_to_decided(repo):
     repo.decide_book(book.book_id)
     repo.start_download(book.book_id)
     cancelled = repo.cancel_download(book.book_id)
+    assert cancelled.download_state == BookDownloadState.NONE.value
     assert cancelled.status == BookStatus.DECIDED.value
 
 
@@ -241,8 +246,8 @@ def test_mark_owned_idempotent(repo):
     book = _book(repo)
     repo.decide_book(book.book_id)
     repo.start_download(book.book_id)
-    first = repo.mark_owned(book.book_id, file_path="raw/math/math_analysis/x.pdf", status="downloaded")
-    second = repo.mark_owned(book.book_id, file_path="raw/math/math_analysis/x.pdf", status="downloaded")
+    first = repo.mark_owned(book.book_id, file_path="raw/math/math_analysis/x.pdf", download_state="downloaded")
+    second = repo.mark_owned(book.book_id, file_path="raw/math/math_analysis/x.pdf", download_state="downloaded")
     assert first.file_path == second.file_path
     assert second.holding == "owned"
 
@@ -295,7 +300,7 @@ def test_course_closure_not_closed_until_decided_owned(repo):
     assert closure["closed"] is False
     assert book.book_id in closure["missing_book_ids"]
 
-    repo.mark_owned(book.book_id, file_path="raw/math/math_analysis/x.pdf", status="downloaded")
+    repo.mark_owned(book.book_id, file_path="raw/math/math_analysis/x.pdf", download_state="downloaded")
     closure = repo.course_closure("math_analysis")
     assert closure["closed"] is True
 
@@ -324,3 +329,48 @@ def test_adopt_tutorials_book_id_uses_course_abbr(repo):
     assert results[0]["knowledge_id"] == "kt-mathanalysis-1"
     books = repo.list_books(results[0]["knowledge_id"])
     assert books[0].book_id == "mathanalysis-b01"
+
+
+# --- 查重双报标题查询面（QED-068 C 步 / 068-4） ---
+
+
+def _held(repo, book_id: str, title: str, sha256: str, *, original_title: str | None = None) -> str:
+    """建一行 owned + 已填内容身份的书（查重双报的库内既有行形态）。"""
+    repo.create_book(book_id, title=title, original_title=original_title, authors=[], language="en",
+                     domain_id="math")
+    repo.mark_owned(book_id, file_path=f"raw/math/math_analysis/{book_id}.pdf", download_state="downloaded")
+    repo.set_content_identity(book_id, sha256=sha256, size_bytes=4096, page_count=2)
+    return book_id
+
+
+def test_find_owned_by_titles_matches_casefold_and_original_title(repo):
+    _held(repo, "math-b11", "Calculus Vol 1", "a" * 64)
+    _held(repo, "math-b12", "calculus VOL 1 ", "b" * 64)
+    _held(repo, "math-b13", "拓扑学", "c" * 64, original_title="Calculus vol 1")
+
+    hits = repo.find_owned_by_titles(("CALCULUS vol 1",))
+
+    assert [row.book_id for row in hits] == ["math-b11", "math-b12", "math-b13"]
+    assert repo.find_owned_by_titles(("不存在的名",)) == []
+    assert repo.find_owned_by_titles(()) == []
+
+
+def test_find_owned_by_titles_requires_content_identity_and_ownership(repo):
+    """内容身份未填（已登记未下载）与未持有的行都不算冲突对象。"""
+    repo.create_book("math-b21", title="Ghost Title", authors=[], language="en", domain_id="math")
+    repo.mark_owned("math-b21", file_path="raw/math/math_analysis/b21.pdf", download_state="downloaded")
+    repo.create_book("math-b22", title="Ghost Title", authors=[], language="en", domain_id="math")
+    _held(repo, "math-b23", "Ghost Title", "d" * 64)
+
+    hits = repo.find_owned_by_titles(("Ghost Title",))
+
+    assert [row.book_id for row in hits] == ["math-b23"]
+
+
+def test_find_owned_by_titles_honours_exclude_book_ids(repo):
+    _held(repo, "math-b31", "Same Name", "e" * 64)
+    _held(repo, "math-b32", "same name", "f" * 64)
+
+    hits = repo.find_owned_by_titles(("SAME NAME",), exclude_book_ids=("math-b31",))
+
+    assert [row.book_id for row in hits] == ["math-b32"]

@@ -15,7 +15,7 @@
   全流程口径（courses/mainline/books 命令组、mainline download 经 8901 五阶段取书、verify
   只读复核、channels 渠道聚合）与存续决策；**不管**取书编排与登记语义（下载管线）。
 - [探索管线设计](exploration-pipeline.md)（Accepted，QED-050-A/B）：**管**LLM 探索管线契约
-  （领域两步 domain@v4+courses@v8、课程单步 tutorials@v2、模板版本化、dry-run/run、CLI
+  （领域两步 domain@v9+courses@v9、课程五步链 nominations@v4+tutorials@v5、模板版本化、dry-run/run、CLI
   domains explore）；**不管**采纳后的录入与取书。
 - [知识录入设计](knowledge-import.md)（Accepted，QED-050-C）：**管**手动录入入口（领域/课程
   JSON + PDF 书籍导入）、数据文件版课程契约、ID 生成规则、A2 采纳语义、教程命名规范
@@ -26,7 +26,7 @@
   自动取书、人工导入、通用下载器与资源登记原语、课程闭环派生口径；**不管**论文链/探索
   管线/服务配置/Axiom 交付。
 - [arXiv 论文智能发现](paper-discovery.md)（Implemented，按已实现能力保留于本目录，演进方向见
-  [路线图](../trackers/roadmap.md)）：**管**目标档案、百炼检索规划、评分、选择报告和显式
+  [路线图](../trackers/roadmap.md)）：**管**目标档案、模型检索规划、评分、选择报告和显式
   下载；**不管**通用下载器与资源 schema（下载管线）。
 
 ## 服务与运行
@@ -38,15 +38,14 @@
 
 ## 数据设计
 
-- [数据库专用表设计](../architecture/database-private-tables.md)（Accepted，[ADR 0007](../history/adr/0007-database-docs-split-by-table-family.md)
-  拆分）：**管**qed 库 `qt_*`（QED-Tracker 私有）表族 DDL 与状态机、五层模型链路图、文件
-  命名与用户裁决记录。
-- [数据库共享表设计](../architecture/database-shared-tables.md)：**管**共享表 `qed_*`
-  （qed_domain/qed_course/qed_llm_calls）DDL 与跨项目契约唯一事实源（写权限、状态机写主体、
-  Schema 自愈与变更流程；[ADR 0005](../history/adr/0005-shared-tables-doc-location.md) 迁入
-  architecture/，归属 QED-Tracker，其他项目同步）。
-  - 被取代文档已移入 [历史留档](../history/)：`database-schema-ownership.md`（QED-023，Retired）
-    与 `three-table-schema.md`（QED-028，Superseded）。
+- [数据库设计](../architecture/database-design.md)（Accepted，[ADR 0012](../adr/0012-database-design-doc-consolidation.md)
+  合并原共享/专用两文）：**管**本项目数据库设计正本——`qt_*` 五张专用表列级 DDL 与状态机、
+  本项目表总览与关系视图；`qed_domain`/`qed_course` 只承载**受托建表面**（形状正本归根仓
+  `QED-Engine/docs/architecture/database-design.md`，本文镜像）；`qed_knowledge_point`/`qed_llm_calls`
+  仅登记交互契约（读坐标 / 写调用账）。
+  - 被取代文档已移入 [历史留档](../history/)：`database-schema-ownership.md`（QED-023，Retired）、
+    `three-table-schema.md`（QED-028，Superseded）、`database-private-tables.md` 与
+    `database-shared-tables.md`（ADR 0007 拆分两文，2026-10-17 合并入 database-design.md，ADR 0012）。
 
 2026-09-07 类别调整（ADR 0008）：tracker-service.md 拆散退役（Axiom 消费面→
 [架构 API](../architecture/api.md)、配置→服务管理中心、书单→下载管线）；acquisition-and-inventory

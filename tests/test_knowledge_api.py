@@ -20,7 +20,7 @@ from qed_tracker.application.domain_file import (
 )
 from qed_tracker.config import load_settings
 from qed_tracker.db.knowledge_repository import KnowledgeRepository
-from qed_tracker.db.models import Base, BookStatus, KnowledgeStatus, QedCourse, QedDomain
+from qed_tracker.db.models import Base, BookDownloadState, BookStatus, KnowledgeStatus, QedCourse, QedDomain
 
 COURSE = "math_analysis"
 
@@ -148,9 +148,9 @@ def test_book_create_and_transitions(client, repo):
     })
     assert response.status_code == 201
     book_id = response.json()["book_id"]
-    assert client.post(f"/api/v1/books/{book_id}/start").json()["status"] == BookStatus.DOWNLOADING.value
-    repo.mark_owned(book_id, file_path="raw/math/math_analysis/x.pdf", status="downloaded")
-    assert client.post(f"/api/v1/books/{book_id}/verify").json()["status"] == BookStatus.VERIFIED.value
+    assert client.post(f"/api/v1/books/{book_id}/start").json()["download_state"] == BookDownloadState.DOWNLOADING.value
+    repo.mark_owned(book_id, file_path="raw/math/math_analysis/x.pdf", download_state="downloaded")
+    assert client.post(f"/api/v1/books/{book_id}/verify").json()["download_state"] == BookDownloadState.VERIFIED.value
 
 
 def test_book_register_manual_direct(client, repo, tmp_path, pdf_bytes):
@@ -161,7 +161,7 @@ def test_book_register_manual_direct(client, repo, tmp_path, pdf_bytes):
     target.write_bytes(pdf_bytes)
     response = client.post(f"/api/v1/books/{book.book_id}/register", json={"relative_path": rel})
     assert response.status_code == 200
-    assert response.json()["status"] == BookStatus.DOWNLOADED.value
+    assert response.json()["download_state"] == BookDownloadState.DOWNLOADED.value
 
 
 def test_sources_endpoint(client, repo):
@@ -352,6 +352,22 @@ def test_courses_view_exposes_exploration_stage_and_path_results(client):
     assert body["exploration_stage"] == "已完成"
 
 
+def test_domain_scope_read_back_by_all_three_domain_faces(client):
+    """读写对称（承接 DEFECT-024 乙案）：写面收 `scope`，三枚领域读面必须同值读回。"""
+    client.patch("/api/v1/domains/math", json={"scope": "只到本科的分析学边界"})
+    for path in ("/api/v1/courses", "/api/v1/courses/math", "/api/v1/domains/math"):
+        body = client.get(path).json()
+        assert (body[0] if isinstance(body, list) else body)["scope"] == "只到本科的分析学边界", path
+
+
+def test_courses_domain_payload_shape_matches_flat_view(client):
+    """同形守护：课程体系视图的领域载荷须覆盖扁平视图全部键，唯一允许差集是 `courses`。"""
+    flat = client.get("/api/v1/domains").json()[0]
+    view = client.get("/api/v1/courses").json()[0]
+    assert set(flat) <= set(view), sorted(set(flat) - set(view))
+    assert set(view) - set(flat) == {"courses"}
+
+
 def test_create_domain_rejects_invalid_domain_id(client):
     resp = client.post("/api/v1/domains", json={"name": "Chemistry", "domain_id": "invalid id!"})
     assert resp.status_code == 422
@@ -519,7 +535,7 @@ def test_book_fetch_submits_task_and_downloads(client, repo, tmp_path, pdf_bytes
         record = _wait(fetch_client, resp.json()["task_id"])
         assert record["status"] == "succeeded", record
         assert record["result"]["ok"] is True
-    assert repo.get_book(book.book_id).status == BookStatus.DOWNLOADED.value
+    assert repo.get_book(book.book_id).download_state == BookDownloadState.DOWNLOADED.value
     sources = client.get(f"/api/v1/books/{book.book_id}/sources")
     assert sources.status_code == 200
     assert sources.json()[0]["ok"] is True
@@ -542,7 +558,9 @@ def test_book_cancel_resets_stuck_downloading(client, repo):
     repo.start_download(book.book_id)
     resp = client.post(f"/api/v1/books/{book.book_id}/cancel")
     assert resp.status_code == 200
+    # QED-076 拆列：cancel 复位 download_state=none，选用态 status 保持 decided
     assert resp.json()["status"] == BookStatus.DECIDED.value
+    assert resp.json()["download_state"] == BookDownloadState.NONE.value
     assert client.post(f"/api/v1/books/{book.book_id}/start").status_code == 200
 
 

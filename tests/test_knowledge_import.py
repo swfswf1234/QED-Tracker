@@ -139,7 +139,7 @@ def test_validate_course_happy_path() -> None:
         ({"tutorials": [{"set_no": "1", "name": "n", "position": "bad", "intro": "x" * 130,
                          "textbook_ref": [_ref()]}]}, "position"),
         ({"tutorials": [{"set_no": "1", "name": "n", "position": "beginner", "intro": "短",
-                         "textbook_ref": [_ref()]}]}, "至少 120 字"),
+                         "textbook_ref": [_ref()]}]}, "至少 100 字"),
         ({"tutorials": [{"set_no": "1", "name": "n", "position": "beginner", "intro": "x" * 130,
                          "textbook_ref": []}]}, "textbook_ref"),
         ({"tutorials": [{"set_no": "1", "name": "n", "position": "beginner", "intro": "x" * 130,
@@ -151,6 +151,37 @@ def test_validate_course_happy_path() -> None:
 def test_validate_course_rejects(overrides, needle: str) -> None:
     with pytest.raises(KnowledgeImportError, match=needle):
         validate_course(_course_ok(**overrides))
+
+
+def _tutorial_of(**overrides) -> dict:
+    base = {"set_no": "1", "name": "教程1：测试教程", "position": "beginner",
+            "intro": "x" * 130, "textbook_ref": [_ref()]}
+    base.update(overrides)
+    return base
+
+
+def test_validate_course_accepts_template_part_values() -> None:
+    """模板侧 part 值（全本/Vol.4）必须能导入：2026-10-26 裁决以模板值域为准放宽导入侧。"""
+    for part in ("全本", "Vol.4", "上册", ""):
+        value = _course_ok(tutorials=[_tutorial_of(textbook_ref=[dict(_ref(), part=part)])])
+        assert validate_course(value) is value
+
+
+def test_validate_course_intro_floor_follows_template() -> None:
+    """模板 intro 下限 100：100~119 字不得在导入侧被拒。"""
+    value = _course_ok(tutorials=[_tutorial_of(intro="分" * 105)])
+    assert validate_course(value) is value
+
+
+def test_import_value_domain_covers_prompt_template() -> None:
+    """守护：凡探索模板允许模型产出的值，导入侧必须接受（两处值域不得再漂移）。"""
+    from qed_tracker.application import knowledge_import as ki
+    from qed_tracker.prompt_lab import templates as pt
+
+    assert set(pt._ALLOWED_PARTS) <= set(ki._ALLOWED_PARTS)
+    assert set(pt._POSITIONS) <= set(ki._POSITIONS_5)
+    assert set(pt._ALLOWED_ROLES) <= set(ki._ROLES_VALUES)
+    assert ki._INTRO_MIN <= pt._TUTORIALS_INTRO_MIN
 
 
 # ---------------- API：POST /domains/import（只落盘 + 已生成） ----------------

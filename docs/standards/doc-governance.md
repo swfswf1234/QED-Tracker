@@ -160,8 +160,9 @@ version-cleanup.md 并入本节）。
    `history/` 记录前版本；ADR 正文与编号保留（编号进入主分支后永不复用）。
 2. **固定文档同步**：`plans/` 中已确定的内容必须同步到固定文档（`architecture/` 或 `design/`）——
    - API 路由/字段变更 → `architecture/api.md`；
-   - 数据库专用表（`qt_*`）表结构 → `architecture/database-private-tables.md`；
-   - 共享表（`qed_*`）DDL/写权限/状态机/跨项目契约 → `architecture/database-shared-tables.md`；
+   - 数据库专用表（`qt_*`）表结构 → `architecture/database-design.md`（本项目正本）；
+   - 共享表（`qed_*`）形状正本归根仓 `QED-Engine/docs/architecture/database-design.md`；本项目
+     `architecture/database-design.md` 只承载受托建表面（ORM 建表/自愈/红线迁移）与交互契约；
    - 探索管线/导入流程/下载流程等设计 → 对应 `design/` 文档或新建 plans 文档待后续晋升；
    - 版本末期确认更新后落 `architecture/`，更新前旧版本进 `history/`。
 3. **design/ 三态梳理**：

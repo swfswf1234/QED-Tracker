@@ -1,6 +1,6 @@
 """书级 LLM 顾问契约（QED-050 Phase 2）：propose_queries / confirm 定向测试。
 
-零公网：httpx.MockTransport 假 dashscope 响应（test_bailian_advisor.py 同款）。
+零公网：httpx.MockTransport 假 dashscope 响应（test_paper_advisor.py 同款）。
 契约语义（download-pipeline.md 阶段1/阶段2）：
 - propose_queries：book-query/variants@v1，≤variants 条变体，坏 JSON 一次修复，
   预算耗尽上抛由编排层转人工指引；
@@ -16,7 +16,7 @@ import httpx
 import pytest
 
 from qed_tracker.models import BookExpectation, Candidate
-from qed_tracker.providers.book_advisor import BailianBookAdvisor
+from qed_tracker.providers.book_advisor import LlmBookAdvisor
 
 
 def _response(payload) -> httpx.Response:
@@ -54,9 +54,9 @@ def _candidate(provider_id: str = "math_books", **overrides) -> Candidate:
     return Candidate(**fields)
 
 
-def _advisor(responses: list[httpx.Response], **kwargs) -> BailianBookAdvisor:
+def _advisor(responses: list[httpx.Response], **kwargs) -> LlmBookAdvisor:
     client = httpx.Client(transport=httpx.MockTransport(lambda request: responses.pop(0)))
-    return BailianBookAdvisor(api_key="secret", client=client, **kwargs)
+    return LlmBookAdvisor(api_key="secret", client=client, **kwargs)
 
 
 def test_propose_queries_returns_variants_with_audit():
@@ -119,7 +119,7 @@ def test_confirm_carries_candidate_intro():
         captured["prompt"] = json.loads(request.content)["messages"][-1]["content"]
         return _response({"confirmations": [{"provider_id": "math_books", "verdict": "confirmed", "summary": "一致"}]})
 
-    advisor = BailianBookAdvisor(api_key="secret", client=httpx.Client(transport=httpx.MockTransport(handler)))
+    advisor = LlmBookAdvisor(api_key="secret", client=httpx.Client(transport=httpx.MockTransport(handler)))
     advisor.confirm(_book(), [_candidate()])
     assert "苏联古典分析教材" in captured["prompt"]
     assert "高等教育出版社" in captured["prompt"]
@@ -147,7 +147,7 @@ def test_gateway_mode_sends_both_template_ids():
         captured.append(json.loads(request.content))
         return httpx.Response(200, json={"reply": replies.pop(0), "call_id": "c"})
 
-    advisor = BailianBookAdvisor(
+    advisor = LlmBookAdvisor(
         api_select="qed-engine",
         api_key="",
         gateway_url="http://127.0.0.1:8900",

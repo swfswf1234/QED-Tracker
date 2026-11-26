@@ -1,8 +1,9 @@
 
 from qed_tracker.catalog import list_catalogs, load_catalog
-from qed_tracker.config import llm_api_key, load_settings
+from qed_tracker.config import DEFAULT_SOURCES, llm_api_key, load_settings
 from qed_tracker.matching import match_candidate
 from qed_tracker.models import Candidate, DownloadLink, ResourceKind
+from qed_tracker.providers.books import PROVIDER_TYPES
 
 
 def test_load_settings_reads_qed_variables_from_environment(monkeypatch, tmp_path):
@@ -372,3 +373,25 @@ def test_load_settings_keeps_hash_without_preceding_space(monkeypatch, tmp_path)
     settings = load_settings()
     assert settings.db_name == "qed#x"
     assert settings.db_password == "secret#pass"
+
+
+def test_load_settings_maps_max_download_bytes(monkeypatch, tmp_path):
+    """QED-068 C 步（C-2）：字节硬顶键 QED_MAX_DOWNLOAD_BYTES 可覆盖，默认高于现库最大成品。"""
+    monkeypatch.setenv("QED_MAX_DOWNLOAD_BYTES", "4096")
+    settings = load_settings()
+    assert settings.max_download_bytes == 4096
+    monkeypatch.delenv("QED_MAX_DOWNLOAD_BYTES")
+    assert load_settings().max_download_bytes >= 512 * 1024 * 1024
+
+
+def test_default_sources_exclude_google_books(monkeypatch, tmp_path):
+    """2026-10-20 QED-079 用户裁决：Google Books 匿名配额是全球共享 consumer 的 Queries per day，
+    W-1 实测 22/22 格 429 ⇒ 按「删项即禁用」从默认渠道摘除。适配器与 `PROVIDER_TYPES` 保留，
+    显式 `--source google_books` 仍可复测。
+    """
+    monkeypatch.delenv("QED_SOURCES", raising=False)
+    monkeypatch.chdir(tmp_path)
+
+    assert DEFAULT_SOURCES == ("internet_archive", "open_library", "libgen_li")
+    assert load_settings().sources == DEFAULT_SOURCES
+    assert "google_books" in PROVIDER_TYPES

@@ -1,7 +1,7 @@
 # 历史索引
 
 状态：Historical
-最后更新：2026-09-30
+最后更新：2026-11-01
 
 本目录只保存无法由当前代码和文档替代的历史基线。内容中的路径、命令、库存和状态可能已经失效，不得作为当前操作或实现依据。
 
@@ -27,6 +27,19 @@
 - [存储链路治理实施计划归档](baselines/2026-09-24-storage-json-island-retirement.md)：QED-071 A/B 两轮（2026-09-26 归档，ADR 0009 Retain）：`qt_books` 内容身份三列 + 资源 JSON 岛退役 + `Inventory` 删除 + staging 年龄清扫；裁决 D1~D17、红线顺序、门禁 533 passed 与 REQ-093 回执草稿留档。
 - [存储链路治理请求包归档](baselines/2026-09-24-storage-json-island-retirement-request.md)：根仓库 ARCH-032 / ADR 0018 承接讨论稿（2026-09-26 随 QED-071 关闭归档）：勘误 C1~C4 与遗漏 M3/M4 评审原文（M1/M2 从未落盘）。
 - [todo 任务管理治理轮归档](baselines/2026-09-30-todo-governance-round.md)：QED-075（2026-09-30 归档，ADR 0009 Retain）：todo 任务分层与过程叙述分离（普通任务轮节 + v1.0 六行冻结 + 冻结规则成文）+ 三类产物落位规范（ADR 0011 D-1~D-5）+ logs/tmp 存量清扫；全量 556 passed（唯一失败为台账在册并发会话项）。
+- [论文探索与下载链路整合归档](baselines/2026-09-14-paper-pipeline-alignment.md)：QED-068 A~D 四步（2026-10-15 关闭，ADR 0009 Retain）：`kind`/`course_id` 与书籍枚举、论文服务化四端点 + `paper_recommend`/`paper_adopt` 任务面、068-4 C-1 逐跳复检／C-2 字节硬顶／C-3 重复双报（`same_content`/`same_name` 只报不覆盖）；含 DeepTutor 复刻结论、各步裁决与真实 8901 冒烟四判据回执；全量门禁 665 passed（唯一红为台账在册 BUG-002）。
+- [数据库设计评估与优化归档](baselines/2026-10-16-db-design-optimization.md)：QED-076（2026-10-16 关闭，ADR 0009 Retain）：共享表受托建表对齐（`qed_domain`/`qed_course` 补 `meta`、`domain_id` 32→64）+ `qt_books` 语义升资源库（`kind` 扩 blog/webpage）+ `status` 拆 `status`/`download_state` 两套正交状态机 + `qt_books`/`qt_knowledge` 各加 `meta JSON` 调试槽 + `qt_selections` 过度列化折 `payload`（`schema_version` 升 3）+ `course_id`/`domain_id` 列宽统一；五项裁决、拆列/精简设计与私有表备份→ALTER→改模型红线顺序留档；全量门禁 667 passed，生产 `qed` 迁移转人工。
+
+- [数据库专用表设计（归档）](database-private-tables.md)：原 `qt_*` 专用表设计文档（ADR 0007 按表族拆分产物）；2026-10-17 合并入 [数据库设计](../architecture/database-design.md) 并归档（[ADR 0012](../adr/0012-database-design-doc-consolidation.md)），状态 Superseded。
+- [数据库共享表设计（归档）](database-shared-tables.md)：原 `qed_*` 共享表设计文档；2026-10-17 合并入 [数据库设计](../architecture/database-design.md) 并归档（ADR 0012）；共享表形状正本归根仓 master，本文降为镜像，状态 Superseded。
+
+- [数据库设计文档合并计划归档](baselines/2026-10-17-database-design-doc-consolidation.md)：QED-077（2026-10-17 关闭，ADR 0009 Retain）：合并原 `database-shared/private-tables.md` 两文为单一 [数据库设计](../architecture/database-design.md)（八章体裁、四章裁剪）+ 旧两文归档 history/ + 活跃侧引用重定向 + [ADR 0012](../adr/0012-database-design-doc-consolidation.md) 取代 ADR 0007；`qt_*` 正本、`qed_domain`/`qed_course` 受托建表镜像（形状正本归根仓 master）、`qed_llm_calls`/`qed_knowledge_point` 交互契约。
+- [段3 课程教材采选契约改造归档](baselines/2026-10-31-qed084-stage3-tutorials-contract.md)：QED-084（2026-11-01 关闭，ADR 0009 Retain）：`course-explore/tutorials` 五步链（`nominations@v4` → 核验池 → 形状三问 → 补提名 → `tutorials@v5`）、部件三类与自含习题口径、渠道探信源序表与显式代理路由；两域两课真机 + v4 复跑留痕；W-3/W-9 与 Q84-h/i/j/l/o 转 QED-084-A。
+- [百炼退役与本地链路独占归档](baselines/2026-09-28-bailian-retire-local-only.md)：QED-072（2026-11-01 关闭，ADR 0009 Retain）：本地链路取证（预算阶梯 31~35、论文两契约 36/37）与 W-8 步骤 1~3 入册；立案口径由 QED-074 改判为「默认本地 + API 备用」；W-1~W-3/W-6/W-7 转 QED-072-A。
+- [LLM 双链路口径与 prompt 资产台账归档](baselines/2026-09-29-llm-dual-link-prompt-ledger.md)：QED-074（2026-11-01 关闭，ADR 0009 Retain）：DL-1~DL-6 守则成文 + 注册表 9 条台账 + 论文两条 prompt 在册迁入 + 死码与文档漂移清扫；W-3/W-5 转 QED-072-A，Q74-c/Q74-d 仍 未决。
+- [本地 LLM 对接与 LangChain 编排归档](baselines/2026-09-14-local-llm-langchain.md)：QED-067（2026-11-01 关闭，ADR 0009 Retain）：8900 网关接入与 LCEL 隔离试点、声明式 pipeline 配置、mock 全链；067-5 真实抓取由 QED-073 W-10/W-14 顶替；Q73-m 冲突以 QED-073 为准，`langchain-core` 退役归 QED-073 W-12。
+- [DeepTutor 机制调研归档](baselines/2026-09-21-deeptutor-survey.md)：QED-067 附属调研（2026-11-01 随 QED-067 收尾关闭，ADR 0009 Retain）：检索/下载/入库侧（arXiv 查询派生 fallback、SSRF 逐跳复检、staging+manifest-last）与知识路线编排侧（两阶段路线、注册表与工具白名单、输出契约容错）；20 条借鉴点按 §5 落点表分派进 QED-067/068/069，9 条不照搬清单留档。
+- [四门课程教材全量取书扫荡归档](baselines/2026-10-23-qed079a-download-sweep.md)：QED-079-A（2026-11-01 关闭，ADR 0009 Retain）：4 门课程 26 条书目行按 `libgen_li` → IA → OL → GitHub 逐档实测，S-0~S-8 全走完；26 行＝有实物 21（本轮新增 1、待目检 2）／缺口 5，严格全维自动落盘 0 本，载体台账与主链回填建议 16 条成文；零 `src/` 改动、零 DB 写；Q79A-a~i 转下载链路清理轮。
 
 ## 已承接归档 ADR（adr/，2026-09-21，[ADR 0010](../adr/0010-absorbed-adr-archival.md)）
 
@@ -37,7 +50,7 @@
 - [ADR 0003](adr/0003-pending-design-location.md)：待评审设计的目录流转 → doc-governance 分类表与生命周期。
 - [ADR 0004](adr/0004-standards-governance-alignment.md)：规范体系对齐根仓库治理模式 → standards/ 五文（产物即落点）。
 - [ADR 0005](adr/0005-shared-tables-doc-location.md)：共享表文档迁入 architecture/ → database-shared-tables.md + 跨项目协作规范。
-- [ADR 0007](adr/0007-database-docs-split-by-table-family.md)：数据库设计文档按表族拆分 → 两数据库设计文档自承载。
+- [ADR 0007](adr/0007-database-docs-split-by-table-family.md)：数据库设计文档按表族拆分（Superseded，2026-10-17 被 [ADR 0012](../adr/0012-database-design-doc-consolidation.md) 取代）→ 原两文合并入 [数据库设计](../architecture/database-design.md) 并归档 history/。
 - [ADR 0008](adr/0008-design-doc-scope-reshuffle.md)：设计文档域职责重划 → design/index.md 职责登记处。
 - [ADR 0009](adr/0009-closed-plan-archival.md)：关闭计划默认归档 → doc-governance「归档与删除」两态判定。
 

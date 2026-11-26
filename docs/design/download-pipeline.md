@@ -3,7 +3,7 @@
 设计状态：Accepted
 实现状态：Implemented
 确认状态：已确认
-最后更新：2026-09-26
+最后更新：2026-10-15
 关联代码：`src/qed_tracker/application/book_fetch.py`（编排母本）、`src/qed_tracker/downloader.py`、`src/qed_tracker/application/resources.py`（登记服务，B 轮岛退役后内容身份只写 qt_books）、`src/qed_tracker/inventory.py`（数据根布局访问器 + staging 清扫；`Inventory` 类已退役）、`src/qed_tracker/catalog.py`（math-qe 冻结书单只读）、`src/qed_tracker/matching.py`（严格匹配）、`src/qed_tracker/catalogs/math-qe.json`（math-qe 冻结书单）、`src/qed_tracker/db/knowledge_repository.py`、`src/qed_tracker/providers/books.py`、`src/qed_tracker/providers/book_advisor.py`、`src/qed_tracker/api/main.py`（书籍组端点）、`src/qed_tracker/cli.py`（mainline/books/catalog/inventory 命令）
 关联测试：`tests/test_book_providers.py`、`tests/test_book_fetch.py`、`tests/test_book_llm_advisor.py`、`tests/test_book_acceptance.py`、`tests/test_book_api.py`、`tests/test_download_inventory.py`、`tests/test_services.py`、`tests/test_data_layout.py`、`tests/test_reconcile.py`、`tests/test_config_catalog_matching.py`
 关联 ADR：[ADR 0001](../adr/0001-tracker-service-architecture.md)、[ADR 0003](../history/adr/0003-pending-design-location.md)、[ADR 0008](../history/adr/0008-design-doc-scope-reshuffle.md)
@@ -13,7 +13,7 @@
 > 五阶段流程裁决与书库化后的登记语义；2026-09-07 按 ADR 0008 吸收原
 > acquisition-and-inventory 与 tracker-service 书单规格，见变更记录）。
 > qt_books/qt_knowledge/qt_sources 表 DDL 与状态机以
-> [数据库专用表设计](../architecture/database-private-tables.md)
+> [数据库设计](../architecture/database-design.md)
 > 为准，本文档只链接不复制；论文链与 8901 端点契约、8902 Axiom 消费面不在本文档范围
 > （见[架构 API](../architecture/api.md)）。
 > 实现按下载登记计划完成（QED-050-D 已关闭，见[已完成任务台账](../trackers/completed.md)）；
@@ -35,7 +35,7 @@ QED-050-D（2026-09-06）收口：API 35 路由重接、旧八态端点删除（
 2026-09-11 QED-060 裁决：为对齐前端五阶段（待下载/下载中/待验证/已完成/失败），qt_books
 **重新引入下载生命周期四态**（downloading/downloaded/verified/failed），与选用四态并存；
 `holding` 继续表达持有状态。下载执行事实仍同时落 qt_sources + 资源清单，但状态迁移由
-qt_books.status 承载（详见[数据库专用表设计](../architecture/database-private-tables.md)状态机节）。
+qt_books.status 承载（详见[数据库设计](../architecture/database-design.md)状态机节）。
 
 ## 目的与边界
 
@@ -47,8 +47,7 @@ qt_books.status 承载（详见[数据库专用表设计](../architecture/databa
 
 **不管**：论文链（[论文发现设计](paper-discovery.md)）、探索管线
 （[探索管线设计](exploration-pipeline.md)）、知识/探索/书籍生命周期状态机契约
-（[数据库专用表设计](../architecture/database-private-tables.md) 与
-[数据库共享表设计](../architecture/database-shared-tables.md)）、知识录入主体
+（[数据库设计](../architecture/database-design.md)）、知识录入主体
 （[知识录入设计](knowledge-import.md)，本文档只承接其「书籍 PDF 导入」一段）、
 服务运行面与配置（[服务管理中心设计](service-management.md)）、8901 端点契约与
 8902 Axiom 交付（[架构 API](../architecture/api.md)）。
@@ -57,7 +56,10 @@ qt_books.status 承载（详见[数据库专用表设计](../architecture/databa
 
 教材来源实现 `search(query, limit)`、`resolve(candidate)` 和 `close()`。搜索结果统一为 `Candidate`，包含来源身份、标题、作者、语言、年份、版次、格式、大小、页面 URL、下载 URL、可用性、外部标识和可选摘要。
 
-内置教材来源为 Internet Archive、Open Library、Google Books 和 **libgen_li**。来源可以只返回元数据；只有 `availability=downloadable` 的候选能够进入下载器。单个来源的协议变化不得中断其他来源。
+内置教材来源适配器为 Internet Archive、Open Library、Google Books 和 **libgen_li**；**默认启用渠道**为前两者加
+**libgen_li**。Google Books 于 2026-10-20 按 QED-079 用户裁决从 `DEFAULT_SOURCES` 摘除：其无 key 匿名配额是
+全球共享 consumer 的 *Queries per day*，实测整渠道恒 429，不可依赖；适配器与 `PROVIDER_TYPES` 保留，
+显式 `--source google_books` 仍可复测。来源可以只返回元数据；只有 `availability=downloadable` 的候选能够进入下载器。单个来源的协议变化不得中断其他来源。
 
 **libgen_li 为「发现专用」来源**（2026-08-07 用户裁决恢复，边界约束见
 [来源探索与评估计划](../plans/2026-09-source-discovery.md)）：只搜索与解析书目信息及下载方案（torrent / IPFS CID / ed2k 链接，写入 `Candidate.links`），候选恒为 `availability=metadata_only`，**永不自动写文件**。文件落地必须由人工下载后经登记端点（`POST /resources/{id}/register`）进入资源体系；登记端点执行 PDF 校验、SHA-256 计算与去重，与自动下载同一套通用逻辑。annas_archive / zlib 保持退役（`RETIRED_PROVIDERS`）。
@@ -194,7 +196,8 @@ LLM 辅助评估（书单筛选，`POST /tasks/catalog/evaluate` 按课程批量
 
 - **输入**：qt_books 单行（title/original_title/part/authors/publisher/edition/year/language）。
 - **渠道遍历顺序** = `QED_SOURCES` 声明顺序（internet_archive → open_library →
-  google_books → libgen_li）；删项即禁用，不另设渠道开关。libgen_li 恒 metadata_only，
+  libgen_li）；删项即禁用，不另设渠道开关（`google_books` 已于 2026-10-20 由此摘除，见「来源协议」节）。
+  libgen_li 恒 metadata_only，
   只产人工指引候选，永不进入自动下载循环。
 - **硬编码检索词规则集**（渠道内命中即止，跨渠道独立执行；出版社/丛书/年份不进检索词，
   只作确认线索）：
@@ -236,10 +239,10 @@ LLM 辅助评估（书单筛选，`POST /tasks/catalog/evaluate` 按课程批量
 |---|---|
 | internet_archive | search `fl[]` 增 description/publisher；resolve 顺带读 metadata 的 description/publisher/date |
 | open_library | search fields 增 publisher/subtitle/first_sentence/number_of_pages_median |
-| google_books | 解析 volumeInfo 的 description/publisher/pageCount |
+| google_books | 解析 volumeInfo 的 description/publisher/pageCount（2026-10-20 起非默认渠道，适配器保留） |
 | libgen_li | 回填已解析但丢弃的 Publisher；页数进 Candidate |
 
-**第二层之二：LLM 确认评估**。复用 Bailian 结构化输出模式（坏 JSON 一次修复重试、调用
+**第二层之二：LLM 确认评估**。复用论文顾问的结构化输出模式（坏 JSON 一次修复重试、调用
 预算、qed_llm_calls 审计），contract `book-confirm/assess@v1`：输入 = 期望元数据 + 候选
 介绍（书名/作者/语言为关键字段，出版社/版本/年份为辅助），输出 verdict ∈
 {confirmed, uncertain} + summary。
@@ -315,6 +318,24 @@ LLM 辅助评估（书单筛选，`POST /tasks/catalog/evaluate` 按课程批量
   （decided→downloading）、`/fail`（downloading→failed）、`/verify`（downloaded→verified）、
   `/cancel`（downloading→decided，仅 downloading 可取消）；非法迁移统一 **409
   `INVALID_TRANSITION`**（全局处理器）。课程闭环仍是**查询口径**而非状态迁移（不写任何表）。
+
+## 查重双报（same_content / same_name）
+
+**判据只有一处**（QED-068 C 步 / 068-4）：`ResourceService.duplicate_check(sha256=, title=, exclude_book_id=)`（`src/qed_tracker/application/resources.py`）是**只读原语**——不写行、不删文件、不改状态，返回两个互相独立的清单：
+
+| 桶 | 命中条件 | 处置（**均不自动覆盖**） |
+| --- | --- | --- |
+| `same_content` | 本次 SHA-256 命中 `qt_books` `holding=owned`、`file_path` 在位的他行（`find_owned_by_sha256`，同内容多行按登记先后取首行，D17） | 幂等复用既有记录：`promote_staged` 删除本次 staging 成品、不落第二份文件，清单给出被复用行 |
+| `same_name` | 本次标题 `casefold` 命中他行 `title`/`original_title`，且该行 owned、**已填内容身份**、SHA-256 与本次不同 | 只出冲突清单交人工裁决：既有行与既有文件一律不动，本次成品按内容指纹 `<slug>_<sha8>.pdf` 独立命名落盘（不同内容天然不同名，覆盖不了） |
+
+- `same_content` 的**复用**发生在登记原语内且仅限 `ResourceKind.BOOK`（`promote_staged`）；`kind=paper` 取书分叉以 `ResourceKind.PAPER` 落盘（D2/D14：论文不进 qt_books 复用链），故论文面 `same_content` **只报不复用**——命中行照报清单，本次成品按自己的内容指纹独立落盘。
+- 条目形状两桶一致：`{book_id, title, kind, status, file_path, sha256, size_bytes, page_count}`（命中行的摘要，非本次下载的镜像）。
+- 标题命中但内容身份未填（`sha256 IS NULL`，即已登记未下载）**不算冲突**：那是同一本书的正常推进路径；「已采纳未下载再推荐」仍是观察项（见[论文发现设计](paper-discovery.md)）。
+- 自身书行由 `exclude_book_id` 剔除：同一本书重放 fetch 不会把自己报成冲突。
+- `same_name` 的标题比对在 Python 侧 `casefold` 完成（不依赖 MySQL `LOWER` 折叠），查询面 `find_owned_by_titles` 扫 owned 且已填身份的行（书库规模百量级，与 `first_course_for_book` 全扫 QtKnowledge 同法）。
+- 提交面：`book_download` 与 `tutorial_fetch` 任务结果带 `duplicates`（书本分支与 `kind=paper` 分叉同构）；papers 推荐面按同口径出 `duplicates`，`excluded_existing` 保持 ID 字符串列表不变（见[论文发现设计](paper-discovery.md)）。
+- DB 未配置（`books=None`，如 CLI 单条直写通路）时两桶恒空——双报是**书库派生的可见性**，不是落盘前置条件，不因缺库而拒绝下载。
+- 人工登记面不加新字段：`POST /books/{id}/import` 已有「目标已存在不同内容 → 409 不覆盖用户文件」硬门（QED-050 D3），双报只补自动链路的响应可见性。
 
 ## 双入口与教程级批处理
 
@@ -395,6 +416,8 @@ LLM 辅助评估（书单筛选，`POST /tasks/catalog/evaluate` 按课程批量
 4. 计算完整内容的 SHA-256、字节数和页数。
 5. 只在全部检查通过后用原子替换生成正式文件；最终失败时移除临时文件。
 
+**下载安全件（QED-068 C 步 / 068-4，2026-10-15）**：重定向由下载器**手动逐跳**处理（httpx 客户端 `follow_redirects=False`，上限 5 跳），每一跳在**发起连接前**复检：scheme 限 http/https；主机解析出的每个 IP 必须公网可路由（private/loopback/link-local/multicast/reserved/unspecified 任一命中即拒），解析失败或无结果同样拒绝（fail-closed，不存在「解析不了就放行」的回落）。流式写盘累计超 `QED_MAX_DOWNLOAD_BYTES`（默认 512 MiB；现库最大成品 PDF 约 121.5 MiB）即中断并删除 `.part`。上述安全/预算拒绝（`DownloadBlockedError`）是**终止性**失败，不进入重试循环（重试只会重复同一风险连接）；错误文案含跳数、主机与上限三要素，供 `qt_sources.note` 与 task error 诊断。`tls_verify=False` 的显式配置口径不变；内网代理等白名单场景走显式配置直连 URL，不因重定向而放行。
+
 资源服务把下载器已经计算的 SHA-256、大小和页数交给登记原语：书侧同批写入
 `qt_books` 内容身份三列（`set_content_identity`），不重复解析 PDF。相同 SHA-256 已有
 `holding=owned` 行且文件在位时复用该行、移除本次新产生的重复文件
@@ -403,7 +426,7 @@ LLM 辅助评估（书单筛选，`POST /tasks/catalog/evaluate` 按课程批量
 **内容身份落点（QED-071 B 轮，替代资源 schema v1 的磁盘面）**：资源身份仍固定为
 `sha256:<digest>`，但**不再落盘单资源 JSON**——书侧身份 = `qt_books.sha256/size_bytes/
 page_count` 三列（唯一事实源），契约见
-[数据库专用表设计](../architecture/database-private-tables.md)「B 轮内容身份列契约」，
+[数据库设计](../architecture/database-design.md)「qt_books 详细设计（5.2）」，
 逐条切换表见 [QED-071 实施计划](../history/baselines/2026-09-24-storage-json-island-retirement.md)。
 `ResourceRecord` 退化为内存 DTO（D12）：`kind`/`title`/`source`/`file` 等字段语义与
 原 schema v1 一致，仅作为下载服务与 Axiom 交付的内部原语，不再写磁盘。
@@ -434,7 +457,7 @@ Axiom 传输留痕（原 `meta/transfers/` 写入）已于 A 轮判废删除（D
 
 - **幂等保证**：sha256 身份 + `qt_books` 去重（同文件复用既有 owned 行，D17）；文件名
   `<safe_name>_<sha8>.pdf` 内容指纹确定性；qt_sources 按尝试追加留痕；已 owned 书重复
-  fetch → no-op；教程级重跑自动跳过已完成书。
+  fetch → no-op；教程级重跑自动跳过已完成书；同标题不同内容的冲突不静默合并——提交面 `duplicates.same_name` 双报交人工（见「查重双报」节）。
 - **状态复位与重试**（2026-09-11 QED-060）：书级失败置 `status=failed`（holding 仍 missing）；
   重试 = 再次提交 fetch（`failed → downloading`，幂等重放）；卡死的 `downloading` 经
   `POST /books/{id}/cancel` 复位到 `decided`（`cancel` 仅允许 downloading 态）。教程级
@@ -556,7 +579,7 @@ created_at/book_id 取首行；生产 `qed` 库上线新模型前须先执行同
 | 文档 | 关系 |
 |---|---|
 | [知识录入设计](knowledge-import.md) | 上游：qt_books 行与 refs 的产生；书籍 PDF 导入另一入口 |
-| [数据库专用表设计](../architecture/database-private-tables.md) | qt_books/qt_sources DDL、状态机、Schema 自愈（唯一事实源）；三条生命周期状态机以该文档与本文档为准（原数据生命周期计划 2026-09-09 随 QED-050-E 关闭删除） |
+| [数据库设计](../architecture/database-design.md) | qt_books/qt_sources DDL、状态机、Schema 自愈（唯一事实源）；三条生命周期状态机以该文档与本文档为准（原数据生命周期计划 2026-09-09 随 QED-050-E 关闭删除） |
 | [架构 API](../architecture/api.md) | 端点契约（④ 组重接线后同步）；8902 Axiom 交付消费面 |
 | [来源探索与评估计划](../plans/2026-09-source-discovery.md) | 渠道评估矩阵与持续探索工作（2026-09-07 自 design/ 移入 plans，ADR 0008） |
 | [服务管理中心设计](service-management.md) | 下载链运行面（服务启停、`.env` 与模型模式） |

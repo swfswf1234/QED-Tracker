@@ -1,9 +1,10 @@
-# 数据库共享表设计（qed_domain / qed_course / qed_llm_calls）
+# 数据库共享表设计（qed_domain / qed_course / qed_llm_calls / qed_knowledge_point）
 
-设计状态：Accepted
+状态：Historical
+设计状态：Superseded（本文 `qed_*` 受托建表面已并入 [数据库设计](../architecture/database-design.md) 五/六章；共享表形状正本归根仓 master，ADR 0012）
 实现状态：Implemented
 确认状态：已确认
-最后更新：2026-09-21
+最后更新：2026-10-17
 需求方：QED-Engine
 关联代码：`src/qed_tracker/db/models.py`、`src/qed_tracker/db/schema.py`（ensure_schema 自愈）、`src/qed_tracker/courses.py`
 关联测试：`tests/test_db_models.py`、`tests/test_schema.py`、`tests/test_courses.py`
@@ -11,11 +12,23 @@
 关联 ADR：[ADR 0005](../history/adr/0005-shared-tables-doc-location.md)（迁入 architecture/ 与归属裁决）、
 [ADR 0006](../adr/0006-database-model-as-schema-rebuild.md)（模型即 schema + 重建式自愈）、
 [ADR 0007](../history/adr/0007-database-docs-split-by-table-family.md)（按表族拆分与 DDL 展示统一）
-文档归属与维护：QED-Tracker；登记同步点：QED-Engine 根仓库 `docs/design/database-design.md`
+文档归属与维护：QED-Tracker；登记同步点：QED-Engine 根仓库 `docs/architecture/database-design.md`
 （共享表 schema 变更先经根仓库登记，见「Schema 变更流程」；QED-Engine 及其他子项目从本文档同步）
 
-> **事实源声明（ADR 0007）**：本文件是 qed 库三张共享表（`qed_*`）的**设计文档唯一事实源**
-> ——DDL、列语义、状态机契约、写权限与 Schema 变更流程均以本文件为准。实施事实源为 ORM
+> **归档说明（2026-10-17，ADR 0012）**：本文与 [数据库专用表设计](database-private-tables.md)
+> 已合并为单一 [数据库设计](../architecture/database-design.md)。共享表定性随 QED-076 结构所有权
+> 移交而**降级为镜像**——`qed_domain`/`qed_course` 形状正本在根仓 `QED-Engine/docs/architecture/
+> database-design.md` 五章，本项目只承载受托建表面（ORM 建表 + 自愈 + 红线迁移），见新文 5.6/5.7
+> 与六章「镜像承接声明」。下文「本文件是 `qed_*` 设计文档落点」的旧声明已废止。本文件仅作历史
+> 留档，不得作为当前实现依据。
+
+> **事实源声明（ADR 0007）**：本文件是 qed 库四张共享表（`qed_*`）中**由本仓库受托建表的三张**
+> （`qed_domain`／`qed_course`／`qed_llm_calls` 的快照）的**设计文档落点**——DDL、列语义、
+> 状态机契约、写权限与 Schema 变更流程均以本文件为展示事实源；**结构定档权威归 QED-Engine**
+> （QED-076 裁决：共享表所有权归根仓库，本仓库受托物理建表；逐列定档见「REQ-118 四表定档同步」节，
+> 审理稿事实源＝根仓库 plans 文档）。第四张 `qed_knowledge_point` 的结构事实源
+> 在 QED-Engine 根仓库（`backend/qed_engine/services/learn/knowledge.py`），本文只登记其存在、
+> 归属与读写口径，**不复制其列清单**（避免同一形状两处正本）。实施事实源为 ORM
 > 模型 `src/qed_tracker/db/models.py`（ADR 0006：模型即 schema，`ensure_schema` 启动自愈，
 > 表/列中文注释事实源 = 模型 `comment=`）；本文 DDL 为设计展示，行尾 `--` 注释为设计注释，
 > 与模型 `comment=` 解耦。**确认状态：已确认**——2026-09-09 经用户转正评审（QED-044 收口）。
@@ -35,9 +48,11 @@ QED-Engine 由三个子项目组成（QED-Tracker、QED-Engine 后端、Axiom-Fl
 - `qt_*`：QED-Tracker 私有（见[数据库专用表设计](database-private-tables.md)）。
 - `af_*`：Axiom-Flow 私有。
 
-本文档覆盖三张共享表的设计：`qed_domain`（领域）、`qed_course`（课程）、`qed_llm_calls`
-（LLM 调用审计）。前两张由 QED-Tracker 建表维护（ORM 模型声明 + `ensure_schema` 自愈，
-ADR 0006），第三张由 QED-Engine 后端建表维护（`call_log.py` 幂等 `CREATE TABLE IF NOT EXISTS`）。
+本文档覆盖四张共享表：`qed_domain`（领域）、`qed_course`（课程）、`qed_llm_calls`
+（LLM 调用审计）、`qed_knowledge_point`（知识点主数据）。**结构所有权统一归 QED-Engine**（QED-076
+裁决）；前两张由 QED-Tracker **受托物理建表**（ORM 模型声明 + `ensure_schema` 自愈，ADR 0006），
+第三、第四张由 QED-Engine 后端建表维护（`call_log.py` / `learn/knowledge.py` 幂等
+`CREATE TABLE IF NOT EXISTS`）；四表逐列定档结论见「REQ-118 四表定档同步」节。
 
 ## ER 关系
 
@@ -45,6 +60,7 @@ ADR 0006），第三张由 QED-Engine 后端建表维护（`call_log.py` 幂等 
 qed_domain (1) ──< (N) qed_course        FK: qed_course.domain_id → qed_domain.domain_id
 qed_course  (1) ──< (N) qt_knowledge     FK: qt_knowledge.course_id → qed_course.course_id（qt_* 侧）
 qed_llm_calls 独立表，通过 prompt_template 字段关联 prompt_lab 模板编号
+qed_knowledge_point 逻辑引用 qed_domain.domain_id / qed_course.course_id（应用层维护，无 FK）
 ```
 
 - `qed_domain` 与 `qed_course` 为 1:N 关系（一个领域包含多门课程）。
@@ -63,7 +79,7 @@ qed_llm_calls 独立表，通过 prompt_template 字段关联 prompt_lab 模板�
 
 ```sql
 CREATE TABLE qed_domain (
-  domain_id          VARCHAR(32)   NOT NULL,           -- PK：math（学科标识，扩展预留）
+  domain_id          VARCHAR(64)   NOT NULL,           -- PK：math（学科标识，扩展预留；QED-076 定档宽 64）
   name               VARCHAR(100)  NOT NULL,           -- 显示名（数学）
   description        TEXT          NOT NULL,           -- 学科介绍
   level              VARCHAR(50)   NOT NULL DEFAULT '',-- 探索范围（本科-硕士）
@@ -73,6 +89,7 @@ CREATE TABLE qed_domain (
   stages             JSON          NOT NULL,           -- 学习阶段顺序（无默认值，四档）
   path_results       JSON,                             -- 学习流程（notes/edges/graph_td）
   explore_pending    JSON,                             -- 探索待确认载荷（REQ-067-B12：审阅结果/失败原因）
+  meta               JSON,                             -- 扩展槽：未定档字段先入本列（只读不筛，REQ-118/QED-076）
   created_by         VARCHAR(16)   NOT NULL DEFAULT '',
   updated_by         VARCHAR(16)   NOT NULL DEFAULT '',
   created_at         DATETIME      NOT NULL,
@@ -85,7 +102,7 @@ CREATE TABLE qed_domain (
 
 | # | 列名 | 类型 | 默认值 | 说明 |
 |---|---|---|---|---|
-| 1 | `domain_id` | VARCHAR(32) PK | — | 领域标识，如 "math"。扩展预留，不使用自增 ID |
+| 1 | `domain_id` | VARCHAR(64) PK | — | 领域标识，如 "math"。扩展预留，不使用自增 ID（QED-076 定档宽 64，与 `qed_knowledge_point.domain_id` 逻辑引用对齐） |
 | 2 | `name` | VARCHAR(100) | — | 显示名，如 "数学" |
 | 3 | `description` | TEXT | — | 学科介绍（LLM 生成，人工审） |
 | 4 | `level` | VARCHAR(50) | `""` | 探索范围标签，如 "本科-硕士"。管线 domain@v4 输出 |
@@ -95,7 +112,8 @@ CREATE TABLE qed_domain (
 | 8 | `stages` | JSON | —（无默认值） | 学习阶段顺序列表，值为四档 `["基础","主干","分支","前沿"]`（2026-08-29 用户裁定；基础=入门基石；主干=方向主干；分支=方向细分/拓展；前沿=研究前沿/论文驱动）。之后可变更 |
 | 9 | `path_results` | JSON | `null` | 学习流程，可空。领域探索管线输出（courses@v8 起由服务端按 prerequisites 推导），包含 notes/edges[{from,to}]/graph_td |
 | 10 | `explore_pending` | JSON | `null` | 探索待确认载荷（REQ-067-B12）：`待确认` = `{kind:"review_results", stage, courses:[...], domain_report}` / `{kind:"name_confirmation", name_check}` / `{kind:"error", error}`；其余状态 NULL（领域第二轮课程结果现落 `raw/{id}/courses.json`，载荷为空） |
-| 11-14 | audit | — | — | created_by/updated_by/created_at/updated_at |
+| 11 | `meta` | JSON | `null` | 扩展槽（REQ-118/QED-076 定档）：未定档字段先入本列，**只读不筛**；定档后升实体列并清对应键 |
+| 12-15 | audit | — | — | created_by/updated_by/created_at/updated_at |
 
 ### exploration_stage 状态机（6 态，REQ-067-B12 契约）
 
@@ -162,7 +180,8 @@ CREATE TABLE qed_domain (
 
 ### 写入权限
 
-- **写**：QED-Tracker（ORM 模型声明 + `ensure_schema` 自愈建表维护 + API 端点 + CLI）。
+- **结构所有权**：QED-Engine（共享表契约归根仓库，见「Schema 变更流程」）；**QED-Tracker 受托物理建表**（ORM 模型声明 + `ensure_schema` 自愈建表维护，ADR 0006）。
+- **写（行数据）**：QED-Tracker（API 端点 + CLI）。
 - **读**：QED-Engine 后端（前端学习中心透传）、Axiom-Flow（只读）。
 
 ### 在本项目中的作用
@@ -186,7 +205,7 @@ CREATE TABLE qed_domain (
 ```sql
 CREATE TABLE qed_course (
   course_id          VARCHAR(64)   NOT NULL,         -- PK：math_analysis（与 catalogs 对齐）
-  domain_id          VARCHAR(32)   NOT NULL,         -- FK → qed_domain.domain_id；索引
+  domain_id          VARCHAR(64)   NOT NULL,         -- FK → qed_domain.domain_id；索引（QED-076 随父列定档宽 64）
   sort_order         INT           NOT NULL,         -- 学习顺序（原 courses[] 数组序，DAG 拓扑序）
   name               VARCHAR(200)  NOT NULL,         -- 规范名（数学分析）
   aliases            JSON          NOT NULL,         -- list[str]：别名（高等数学（工科称呼））
@@ -197,6 +216,7 @@ CREATE TABLE qed_course (
   description        VARCHAR(1000) NOT NULL DEFAULT '',-- 课程介绍
   exploration_stage  VARCHAR(20)   NOT NULL DEFAULT '未开始', -- 流程状态（课程 5 态契约，见下文；无「已生成」）
   explore_pending    JSON,                            -- 探索待确认载荷（REQ-067-B12：tutorials 审阅结果/失败原因）
+  meta               JSON,                            -- 扩展槽：未定档字段先入本列（只读不筛，REQ-118/QED-076）
   created_by         VARCHAR(16)   NOT NULL DEFAULT '',
   updated_by         VARCHAR(16)   NOT NULL DEFAULT '',
   created_at         DATETIME      NOT NULL,
@@ -211,7 +231,7 @@ CREATE TABLE qed_course (
 | # | 列名 | 类型 | 默认值 | 说明 |
 |---|---|---|---|---|
 | 1 | `course_id` | VARCHAR(64) PK | — | 课程标识，如 "math_analysis" |
-| 2 | `domain_id` | VARCHAR(32) | — | 所属领域，FK → qed_domain.domain_id |
+| 2 | `domain_id` | VARCHAR(64) | — | 所属领域，FK → qed_domain.domain_id（QED-076 随父列定档宽 64） |
 | 3 | `sort_order` | INT | 0 | 学习顺序（DAG 拓扑序） |
 | 4 | `name` | VARCHAR(200) | — | 规范名，如 "数学分析" |
 | 5 | `aliases` | JSON | `[]` | 别名列表，如 ["高等数学（工科称呼）"] |
@@ -222,7 +242,8 @@ CREATE TABLE qed_course (
 | 10 | `description` | VARCHAR(1000) | `""` | 课程介绍（原 note 字段，2026-08-27 重命名） |
 | 11 | `exploration_stage` | VARCHAR(20) | `"未开始"` | 流程状态枚举（课程 5 态：未开始/探索中/待确认/已完成/失败，**无「已生成」**，见下文状态机） |
 | 12 | `explore_pending` | JSON | `null` | 探索待确认载荷（REQ-067-B12，2026-09-11 kind 归一）：`待确认` = `{kind:"review_results", tutorials:[...]}` / `{kind:"error", error}`；其余状态 NULL |
-| 13-16 | audit | — | — | created_by/updated_by/created_at/updated_at |
+| 13 | `meta` | JSON | `null` | 扩展槽（REQ-118/QED-076 定档）：未定档字段先入本列，**只读不筛**；定档后升实体列并清对应键 |
+| 14-17 | audit | — | — | created_by/updated_by/created_at/updated_at |
 
 ### stage 字段说明
 
@@ -262,7 +283,8 @@ CREATE TABLE qed_course (
 
 ### 写入权限
 
-- **写**：QED-Tracker（ORM 模型声明 + `ensure_schema` 自愈建表维护 + API 端点 + CLI）。
+- **结构所有权**：QED-Engine（共享表契约归根仓库，见「Schema 变更流程」）；**QED-Tracker 受托物理建表**（ORM 模型声明 + `ensure_schema` 自愈建表维护，ADR 0006）。
+- **写（行数据）**：QED-Tracker（API 端点 + CLI）。
 - **读**：QED-Engine 后端（前端学习中心透传）、Axiom-Flow（只读）。
 
 ### 在本项目中的作用
@@ -284,15 +306,16 @@ CREATE TABLE qed_course (
 ### DDL
 
 > 表/列中文注释已随建表 DDL 全量落库（2026-08-28 注释补齐轮，`call_log.py` 的
-> `CREATE_TABLE_SQL` 携带 COMMENT；存量表经 `ensure_comments()` 幂等校正）。下列 DDL
-> 即真实建表语句：
+> `CREATE_TABLE_SQL` 携带 COMMENT；存量表经 `ensure_comments()` 幂等校正）。下列 DDL 是根仓库
+> `call_log.py` `CREATE_TABLE_SQL` 的**快照**（权威事实源在根代码，本快照随其同步；REQ-118
+> 定档于 2026-10-16 补齐 `meta` 扩展槽与三枚二级索引，provider 注释改口径）：
 
 ```sql
 CREATE TABLE IF NOT EXISTS qed_llm_calls (
   id                BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '行 ID（自增主键）',
   service           VARCHAR(32)   NOT NULL COMMENT '调用方标识：qed_engine/qed_tracker/axiom_flow',
   mode              VARCHAR(16)   NOT NULL COMMENT '调用模式：api（经 8900 网关）/ local（直连厂商）',
-  provider          VARCHAR(32)   NOT NULL COMMENT '模型提供方：qwen/deepseek/glm/lmstudio/gateway',
+  provider          VARCHAR(32)   NOT NULL COMMENT '模型提供方：api 渠道为厂商名（qwen/deepseek/glm/gateway），local 模式为 runtime 名（lmstudio/llamacpp/mineru）',
   model             VARCHAR(64)   NOT NULL COMMENT '实际模型名（如 qwen-plus）',
   endpoint          VARCHAR(16)   NOT NULL COMMENT '调用类型：text/vision/embedding',
   prompt_template   VARCHAR(255)  COMMENT '模板编号（{task}/{step}@v{n}，如 domain-explore/domain@v2）',
@@ -305,13 +328,19 @@ CREATE TABLE IF NOT EXISTS qed_llm_calls (
   task              VARCHAR(64)   COMMENT '任务标识（REQ-060 扩展，如 paper-plan、domain-explore）',
   step              VARCHAR(32)   COMMENT '步骤标识（REQ-060 扩展，如 plan、assess、domain）',
   review_status     VARCHAR(16)   DEFAULT 'unreviewed' COMMENT '审核态：unreviewed/passed/rejected（REQ-060 扩展）',
-  review_note       VARCHAR(1000) DEFAULT '' COMMENT '审核备注（REQ-060 扩展）'
+  review_note       VARCHAR(1000) DEFAULT '' COMMENT '审核备注（REQ-060 扩展）',
+  meta              JSON          COMMENT '扩展槽：未定档字段先入本列（只读不筛，REQ-118 定档）',
+  KEY idx_llm_created (created_at),
+  KEY idx_llm_service_created (service, created_at),
+  KEY idx_llm_task_step (task, step)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   COMMENT='LLM 调用审计表：一行 = 一次 LLM 调用（成功或失败），记录完整 prompt 输入、模型响应、耗时与审核态（三项目共用，service 区分调用方）';
 ```
 
 > 本表由根仓库 `call_log.py` 建表维护，其 DDL（含列内 `COMMENT` 子句）不在 ADR 0007 展示
-> 统一规范范围内，维持原样。
+> 统一规范范围内，维持原样。**随步待办**（REQ-119 R6）：本仓库 `src/qed_tracker/db/schema.py`
+> 的 `qed_llm_calls` 兜底建表 DDL 尚未补 `meta` 与三枚索引——兜底路径只在建表时生效，缺列缺索引
+> 由根侧 `ensure_columns()`／`ensure_indexes()` 幂等补齐，不阻塞业务；下次改该兜底 DDL 时按本快照对齐。
 
 ### 列说明
 
@@ -319,8 +348,8 @@ CREATE TABLE IF NOT EXISTS qed_llm_calls (
 |---|---|---|---|---|
 | 1 | `id` | BIGINT PK AUTO_INCREMENT | — | 行 ID |
 | 2 | `service` | VARCHAR(32) | — | 调用方：`qed_engine` / `qed_tracker` / `axiom_flow` |
-| 3 | `mode` | VARCHAR(16) | — | `api`（经 8900 网关）/ `local`（直连 dashscope） |
-| 4 | `provider` | VARCHAR(32) | — | 提供方：`qwen` / `deepseek` / `glm` / `lmstudio` / `gateway` |
+| 3 | `mode` | VARCHAR(16) | — | `api`（经 8900 网关）/ `local`（写方自持的直连路径；本仓库 local＝直连厂商 API，根侧 local＝直连本地运行时） |
+| 4 | `provider` | VARCHAR(32) | — | 提供方：`api` 渠道为厂商名（`qwen` / `deepseek` / `glm` / `gateway`），`local` 模式为 runtime 名（`lmstudio` / `llamacpp` / `mineru`）——两渠道语义不同，列不拆（REQ-118 D6） |
 | 5 | `model` | VARCHAR(64) | — | 实际模型名，如 `qwen-plus` |
 | 6 | `endpoint` | VARCHAR(16) | — | 调用类型：`text` / `vision` / `embedding` |
 | 7 | `prompt_template` | VARCHAR(255) | NULL | 模板编号，格式 `{task}/{step}@v{n}`。如 `domain-explore/domain@v4` |
@@ -334,6 +363,7 @@ CREATE TABLE IF NOT EXISTS qed_llm_calls (
 | 15 | `step` | VARCHAR(32) | NULL | 步骤标识（REQ-060 扩展），如 `plan`、`assess`、`domain` |
 | 16 | `review_status` | VARCHAR(16) | `unreviewed` | 审核态：`unreviewed` / `passed` / `rejected` |
 | 17 | `review_note` | VARCHAR(1000) | `''` | 审核备注 |
+| 18 | `meta` | JSON | NULL | 扩展槽（REQ-118 定档）：未定档字段先入本列，**只读不筛**；定档后升实体列并清对应键 |
 
 ### prompt_template 编号格式
 
@@ -356,7 +386,7 @@ CREATE TABLE IF NOT EXISTS qed_llm_calls (
 | 写入方 | service 值 | 写入方式 | 写入列数 |
 |---|---|---|---|
 | QED-Tracker local 模式 | `qed_tracker` | `llm_client.py` → `_record_call()`（raw SQL INSERT） | 12 列（不含 task/step/review_*） |
-| QED-Engine gateway 模式 | `qed_engine` | `call_log.py` → `record_call()`（pymysql INSERT） | 全部 17 列 |
+| QED-Engine gateway 模式 | `qed_engine` | `call_log.py` → `record_call()`（pymysql INSERT） | 全部 18 列（`meta` 未传为 NULL） |
 | QED-Engine gateway 审核 | — | `call_log.py` → `review_call()`（UPDATE review_status/review_note） | 2 列 |
 
 - QED-Tracker 的 `src/qed_tracker/llm_client.py` 在每次 LLM 调用后（无论成功失败）自动写入，
@@ -386,6 +416,28 @@ QED-Tracker 的 prompt_lab 管线（DomainPipeline / CoursePipeline）在执行�
 
 ---
 
+## REQ-118 四表定档同步（2026-10-16）
+
+四张共享表逐列审理一次并**定档**：形状一次定死，后续要试的字段先入各表新增的 `meta JSON`
+扩展槽（**只读不筛**——一旦某键需要被 `WHERE` 过滤或参与唯一键，即为该字段**定档**升实体列之时），
+从而把「加字段＝改表结构」从开发链路上摘掉。审理稿与两处死列改判的事实源＝根仓库两份文档（按路径引用，不做跨仓链接以免断链）：
+`QED-Engine/docs/plans/2026-10-15-shared-tables-field-freeze.md`（REQ-118 承载壳）与
+`QED-Engine/docs/plans/2026-10-16-shared-tables-tracker-request.md`（REQ-119 请求稿）；
+本节只登记对本仓库的**影响与承接状态**，不复制审理过程。
+
+| 项 | 定档结论 | 本仓库承接状态 |
+|---|---|---|
+| `qed_domain` / `qed_course` 各加 `meta JSON` | 新增列，本表唯一新增列 | **已承接**（QED-076）：`models.py` + `ensure_schema` 落地，上文 DDL 快照与列说明已含 `meta` |
+| `domain_id` 宽度 VARCHAR(32) → **VARCHAR(64)** | 与 `qed_knowledge_point.domain_id`（VARCHAR(64) 逻辑引用）对齐 | **已承接**（QED-076）：`qed_domain.domain_id`、`qed_course.domain_id` 均已定档 VARCHAR(64)，上文 DDL/列说明同步；下游 `qt_books.domain_id` 随 rebuild 一并改 64、`qt_knowledge.course_id` 改 64。Axiom-Flow `af_books.domain_id` 仍为 32，属 af_* 私有族，由 Axiom-Flow 侧承接 |
+| `level` / `scope` 列名与注释交叉 | 只统一**注释口径**、不改列名（改名破坏本仓库 API 面） | 待承接（REQ-119 R4） |
+| `qed_domain.path_results` | **改判为活列**（本仓库写、API 透出、根侧 SELECT 透传），删列请求撤回 | 无需动作 |
+| `qed_course.related_targets` | **空转列**：读方齐备且 API 透出，但唯一写点恒写 `[]`；去留由本仓库裁决（删除须连带其响应字段） | 待裁决（REQ-119 R5） |
+| `qed_knowledge_point.confirmed` | 主表删除（恒真、零 `WHERE` 消费）；候选池 `qed_learn_kp_detail.confirmed` 保留 | 属根侧表，本仓库不动作 |
+| `qed_llm_calls` 快照随步 | `meta` + 三枚二级索引 + provider 注释口径 | 文档快照**已随步**（见上文表3）；`schema.py` 兜底 DDL 待随步（REQ-119 R6） |
+
+**主键不可变入文档**（REQ-119 R3）：`domain_id`／`course_id` 一经写入不可改——跨库逻辑引用
+（`qed_knowledge_point`、`qt_*`、`af_*`）与根侧学习域注册表按 ID 串接，改名即碎链；改宽度可以，改值不行。
+
 ## Schema 自愈与历史（ADR 0006：模型即 schema）
 
 Alembic 迁移链已退役（ADR 0006）：`ensure_schema(engine)` 启动自愈取代 `alembic upgrade head`，
@@ -408,8 +460,9 @@ Alembic 迁移链已退役（ADR 0006）：`ensure_schema(engine)` 启动自愈�
 
 ### 命名空间
 
-- `qed_*`：共享前缀。qed_domain / qed_course 所有权 QED-Tracker；qed_llm_calls 所有权
-  QED-Engine 后端。
+- `qed_*`：共享前缀。**结构所有权归 QED-Engine**（QED-076 裁决）；qed_domain / qed_course 由
+  QED-Tracker **受托物理建表**（models.py + `ensure_schema`，ADR 0006）；qed_llm_calls 建表维护
+  亦归 QED-Engine 后端。
 - `qt_*`：QED-Tracker 私有（见[数据库专用表设计](database-private-tables.md)）。
 - `af_*`：Axiom-Flow 私有。
 
@@ -420,6 +473,7 @@ Alembic 迁移链已退役（ADR 0006）：`ensure_schema(engine)` 启动自愈�
 | qed_domain | QED-Tracker | 其他项目只读，**例外见下** |
 | qed_course | QED-Tracker | 其他项目只读，**例外见下** |
 | qed_llm_calls | 三项目均可写 | 通过 service 字段区分调用方 |
+| qed_knowledge_point | QED-Engine（当前唯一写者） | 结构由根仓库定义；本仓库与 Axiom-Flow 只读（**当前无读方**，写入待其立项） |
 
 **8900 离线降级直写例外（2026-08-27 根仓库用户裁决 D2，REQ-064④；2026-08-28 修订留痕）**：
 根仓库「服务独立性铁律」要求 8901 离线时 8903 下载管理仍可维护领域/课程并推进探索流程，
@@ -430,8 +484,10 @@ Alembic 迁移链已退役（ADR 0006）：`ensure_schema(engine)` 启动自愈�
 | qed_domain | description、stages、exploration_stage、explore_pending（REQ-067-B12） | level、scope、classic_tracks、path_results |
 | qed_course | stage、sort_order、description、aliases | track、related_targets、exploration_stage、explore_pending（探索产物；2026-09-11 REQ-077 起经 8901 `PATCH /courses`，8900 不再直写） |
 
+> **现状注（2026-10-16 三仓共享表复审，根侧代记并已在根台账立行）**：上表是**应然契约**，不是根侧现状——根仓库 `backend/qed_engine/services/shared_tables.py:set_course_stage` 仍**无条件直写** `qed_course.exploration_stage`（其 docstring 称 8901 `PATCH /courses` 尚不支持该列，故 `online` 参数被丢弃），且 `services/explore_sessions.py` 会把领域 6 态专用值「已生成」写进课程列（课程 5 态**无「已生成」**，见「表2」状态机）。两库现状核验＝`qed_test` 与生产 `qed` 均无「已生成」的课程行，属**潜在**越界写入而非存量脏数据。登记为根仓库缺陷 `DEFECT-014`（修复前该列直写属**违规**而非获准，本白名单不因此放宽）。
+
 ## Schema 变更流程
 
-共享表 schema 变更须先经根仓库登记（`docs/design/database-design.md`），再由写权限方实施。
+共享表 schema 变更须先经根仓库登记（`docs/architecture/database-design.md` 总纲 + 其 `plans/` 承载壳），再由写权限方实施。
 本仓库侧实施方式为修改 ORM 模型 + `ensure_schema` 自愈（ADR 0006），`qed_*` 结构变化在重建
 自愈完成后回执根仓库登记（ADR 0006 决定 7；根仓库 ADR 0003/0009 命名空间契约）。

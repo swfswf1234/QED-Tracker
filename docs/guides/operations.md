@@ -1,7 +1,7 @@
 # 操作指南
 
 状态：Current
-最后更新：2026-09-11
+最后更新：2026-10-15
 
 本指南描述 QED-Tracker 的主流程操作：环境与本地配置 → 启动服务 → 健康检查 → 知识探索 → 下载（规划中）。命令均通过脚本或 `qed-tracker` CLI 执行；系统边界与契约见[系统总览](../architecture/system-overview.md)。
 
@@ -30,7 +30,7 @@ QED_TRACKER_PORT=8901
 QED_DATA_ROOT=D:\coding\QED-Engine\dataset
 ```
 
-其他常用键：`QED_LLM_TIMEOUT`（默认 300s，探索管线长生成依赖此值）、`QED_TRACKER_URL`（CLI 访问的 8901 地址）、`QED_PROXY`、`QED_TLS_VERIFY`（默认开启，仅可由用户显式关闭）、`QED_SOURCES`（渠道遍历顺序）。
+其他常用键：`QED_LLM_TIMEOUT`（默认 300s，探索管线长生成依赖此值）、`QED_TRACKER_URL`（CLI 访问的 8901 地址）、`QED_PROXY`、`QED_TLS_VERIFY`（默认开启，仅可由用户显式关闭）、`QED_SOURCES`（渠道遍历顺序）、`QED_MAX_DOWNLOAD_BYTES`（下载字节硬顶，默认 512 MiB）。
 
 取书链键组（`QED_BOOK_*`，语义见[下载管线设计](../design/download-pipeline.md)）：
 `QED_BOOK_CANDIDATE_BUDGET`（候选级预算秒数，默认 300）、`QED_BOOK_MIN_PAGES`（机器验收页数下限，默认 10）、
@@ -68,7 +68,9 @@ conda run -n qed_env python scripts/qed_tracker_service.py restart --wait --mode
 
 运行事实：PID 文件 `logs/qed-tracker.pid`，模式状态文件 `logs/qed-tracker-mode`，
 子进程输出落 `logs/qed-tracker-serve.log`，应用日志写 `logs/qed-tracker.log`。退出码
-`0` 成功/幂等、`1` 运行失败、`2` 参数错误。
+`0` 成功/幂等（含按端口真停外部实例）、`1` 运行失败（spawn 失败、health 超时、终止不掉）、
+`2` 参数错误、`3` 端口由非本脚本启动的进程监听且 `netstat` 反查不到监听 PID（无从处置，
+脚本不终止任何进程）。
 
 **停止可靠性语义**（2026-09-04，与根仓库 8900/8903 脚本同构）：判活用内核句柄探测
 （探测失败不再误判为「已死」）；优雅信号（CTRL_BREAK）未生效由强杀兜底成功时回显
@@ -76,6 +78,13 @@ conda run -n qed_env python scripts/qed_tracker_service.py restart --wait --mode
 仍存活则退出码 1 显式报 `stop failed`（绝不假 stopped），按提示手动
 `taskkill /PID <pid> /T /F` 后重试 `stop` 清理 PID 文件。停止后可再用 `status` 复核，
 避免残留进程占用端口。
+
+**无 PID 文件时的端口兜底**（2026-10-20，BUG-007）：`stop` 在 PID 文件缺失而 8901 端口在听时
+按端口 `netstat` 反查监听 PID，对它走同一条「优雅停止 → 强杀兜底 → 存活复核」链并回显
+`stopped (unmanaged listener pid <n>)`，退出码 `0`；端口本就关闭回显 `not running (no pid file)`、
+`0`；反查不到 PID 回显端口与处置建议、退出码 `3` 且零终止调用。三形在输出与退出码上可判定，
+供根仓库 8900 控制中心引用停止原因。`restart` 取回 `stop` 的退出码，非 `0` 即中止并不拉起新实例
+（停止失败仍重启＝双实例）。
 
 ### 2.2 CLI 方式（前台运行，排查/临时用）
 
@@ -126,7 +135,7 @@ qed-tracker domains explore 高等数学 --mode text --ref-text "用户探索笔
 qed-tracker domains explore 高等数学 --confirm-name 高等数学
 ```
 
-- 管线为两步（`domain@v4` 领域校验与探索 → `courses@v8` 核心课程+层级+先修），输出与
+- 管线为两步（`domain@v9` 领域校验与探索 → `courses@v9` 核心课程+层级+先修），输出与
   `docs/knowledge/` 领域标准答案同构（每门课 stage/prerequisites 内联）；真实耗时约 1~3 分钟。
 - `--mode text`（配 `--ref-text`）或 `--mode doc`（配 `--ref-doc <路径>`）可注入用户参考材料。
 - **名称确认流**：当输出 `领域名称需要人工确认` 时，核对建议名后带
@@ -172,7 +181,7 @@ qed-tracker domains explore 高等数学 --confirm-name 高等数学
 
 | 冒烟项 | 方式 | 结果 | 明细 |
 | --- | --- | --- | --- |
-| 领域探索 `高等数学` | CLI `qed-tracker --json domains explore 高等数学` | ✅ 退出码 0，132s | 完整报告：领域 + 12 门课程（mathematical_analysis / advanced_algebra / probability_and_statistics /…），`calls` domain@v4 + courses@v8 |
+| 领域探索 `高等数学` | CLI `qed-tracker --json domains explore 高等数学` | ✅ 退出码 0，132s | 完整报告：领域 + 12 门课程（mathematical_analysis / advanced_algebra / probability_and_statistics /…），`calls` domain@v9 + courses@v9 |
 | 领域探索 `高等数学` | API `POST /api/v1/prompt-explores/dry-run` | ✅ HTTP 200，104.7s | 同报告，`confirmation_required=false` |
 | 课程探索 `math_analysis` | API `POST /api/v1/courses/math_analysis/prompt-explores/dry-run` | ✅ HTTP 200，135.9s | 4 套方案（教程1~4，position 五档，textbook_ref/exercise_ref/parallel_ref 齐全），`calls` tutorials@v2 |
 

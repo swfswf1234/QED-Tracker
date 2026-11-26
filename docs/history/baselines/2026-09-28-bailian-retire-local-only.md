@@ -1,8 +1,8 @@
 # 百炼退役与本地链路独占（bailian-retire-local-only）
 
-状态：Accepted（2026-09-28 用户裁决立项；取证工作项 W-0 已完成，W-1~W-7 实现未开始；2026-09-29 追加 W-8 prompt 集中注册表收口：**步骤 1~3 已交付**，步骤 4 当日按 Q72-f 形态 A 落地后**已回退**——D-7 的该项被 QED-074 草案改判，论文模型面空窗取消）
+状态：Historical（2026-11-01 用户裁决收尾关闭；立案前提「百炼退役 + 通路唯一」已于 2026-09-29 被 [QED-074](2026-09-29-llm-dual-link-prompt-ledger.md) 改判，交付面并入该计划；W-0 取证与 W-8 步骤 1~3 为实际交付物，W-1~W-3/W-6/W-7 转 QED-072-A；结果见[完成台账](../../trackers/completed.md)）
 任务类型：Plan
-最后更新：2026-09-29
+最后更新：2026-11-01
 需求方：用户（2026-09-28 裁决：百炼额度已耗尽，论文评分/书籍确认后续不得再到 `qwen-plus`；
 现在完全屏蔽百炼，本轮只考虑走通本地链路；本地 qwen3.5 9B 可用预算放宽至 19000）
 目标项目：QED-Tracker（跨项目依赖：QED-Engine 根仓库两项，见「前置条件」）
@@ -10,13 +10,12 @@
 关联 Tracker：QED-072；本计划 D-1/D-3「完全屏蔽百炼、通路唯一」与 D-7「论文两条内联 prompt 直接删除」
 已被 [QED-074 双链路口径与 prompt 资产台账](2026-09-29-llm-dual-link-prompt-ledger.md)（Draft，待用户评审）
 取代；改判不触及 W-8 步骤 1~3 与其余三答（死码删除、agentic 纳入、072 承载）
-关联设计：[论文发现设计](../design/paper-discovery.md)（「百炼边界」节须改写）、
-[服务管理中心设计](../design/service-management.md)（模型模式与密钥分置）、
-[主线路径设计](../design/main-line-curriculum.md)（教材预填顾问）、
-[私有表架构](../architecture/database-private-tables.md) 与
-[共享表架构](../architecture/database-shared-tables.md)（`qed_llm_calls` 留痕面）
-关联 ADR：[ADR 0003 暂定设计落点](../history/adr/0003-pending-design-location.md)、
-[ADR 0009 关闭计划归档](../history/adr/0009-closed-plan-archival.md)
+关联设计：[论文发现设计](../../design/paper-discovery.md)（「百炼边界」节须改写）、
+[服务管理中心设计](../../design/service-management.md)（模型模式与密钥分置）、
+[主线路径设计](../../design/main-line-curriculum.md)（教材预填顾问）、
+[数据库设计](../../architecture/database-design.md)（`qed_llm_calls` 留痕面）
+关联 ADR：[ADR 0003 暂定设计落点](../adr/0003-pending-design-location.md)、
+[ADR 0009 关闭计划归档](../adr/0009-closed-plan-archival.md)
 归档判定：待关闭时按 ADR 0009 做 Retain/Delete 两态判定
 
 ## 目标与成功标准
@@ -138,14 +137,14 @@
 | 编号 | 工作项 | 产出 | 状态 |
 | --- | --- | --- | --- |
 | W-0 | 本地链路通路 + 预算阶梯 + 论文两契约取证 | 本计划「取证结论」节 | **完成（2026-09-28）** |
-| W-1 | 书籍契约与主线预填实测：`book-advisor` 的 0–100 `score`+`verdict`、`confirm` 二值判定、`main_line/advisor` 的 `prefill`（含越界指令抗性，摘要不可信纪律不破） | 逐契约通过/失败表 + 留痕 id | 待开始 |
-| W-2 | 窗口边界实测：逐级放大输入（含真实批量规模：10 篇 × `abstract[:4000]`）定位溢出报错点，确认 16384/19000 | 窗口真值 + 输入上限 | 待开始 |
-| W-3 | 预算表重设计：以 W-2 真值给出 `输入上限 + 输出预算 + 余量 = 窗口` 的可行组合，逐链给 `max_tokens`，并写入「≥1024」硬下限 | 新预算表（替换 8196 旧表） | 待开始 |
-| W-4 | 通路收敛改造清单（**2026-09-29 QED-074 改判**：direct 分支删除与 `API_KEY` 退出 LLM 面**取消**，两分支保留可用；保留项：默认钉本地 + 网关侧补 `finish_reason`/截断检测（BUG-001 收口）） | 改造清单 + 影响面 | 待开始 |
-| W-5 | 命名与文档同步面清点：`Bailian*` → 本地命名的改名范围、`AGENTS.md` 强制约束句改写、三处 `design/` 描述、`code-map.md`、测试文件名 | 同步清单（供评审） | 待开始 |
-| W-6 | `docs/guides/` 新增本地模型能力与运维说明（用户点名：优化手段、模型能力、pipeline 设计） | 指南文档（W-0~W-3 数据齐备后写） | 待开始 |
-| W-7 | 根侧请求提交：`task/step` 透传 REQ（P-4）；registry `context` 参数与 19000 口径对齐 | 根仓 REQ 文本，交用户执行 | 待开始 |
-| W-8 | prompt 集中注册表收口（D-7 裁决）：内联 prompt 入册、`book-eval` 与论文模型面删除、骨架合一、孤儿守护测试、七处文档同步 | 注册表唯一事实源 + 守护测试绿 | **进行中（步骤 1~3 已交付 2026-09-29；步骤 4 落地后当日回退，改由 QED-074 W-2 承接「迁入注册表」，待用户「开始执行」；步骤 5~7 未开始）** |
+| W-1 | 书籍契约与主线预填实测：`book-advisor` 的 0–100 `score`+`verdict`、`confirm` 二值判定、`main_line/advisor` 的 `prefill`（含越界指令抗性，摘要不可信纪律不破） | 逐契约通过/失败表 + 留痕 id | 转 QED-072-A（A-1） |
+| W-2 | 窗口边界实测：逐级放大输入（含真实批量规模：10 篇 × `abstract[:4000]`）定位溢出报错点，确认 16384/19000 | 窗口真值 + 输入上限 | 转 QED-072-A（A-2） |
+| W-3 | 预算表重设计：以 W-2 真值给出 `输入上限 + 输出预算 + 余量 = 窗口` 的可行组合，逐链给 `max_tokens`，并写入「≥1024」硬下限 | 新预算表（替换 8196 旧表） | 转 QED-072-A（A-3） |
+| W-4 | 通路收敛改造清单（**2026-09-29 QED-074 改判**：direct 分支删除与 `API_KEY` 退出 LLM 面**取消**，两分支保留可用；保留项：默认钉本地 + 网关侧补 `finish_reason`/截断检测（BUG-001 收口）） | 改造清单 + 影响面 | 取消（改判由 QED-074 DL-1~DL-3 替代；截断检测归 BUG-001） |
+| W-5 | 命名与文档同步面清点：`Bailian*` → 本地命名的改名范围、`AGENTS.md` 强制约束句改写、三处 `design/` 描述、`code-map.md`、测试文件名 | 同步清单（供评审） | 文档面已由 QED-074 W-1 交付（2026-11-01）；改名面转 QED-072-A（A-7） |
+| W-6 | `docs/guides/` 新增本地模型能力与运维说明（用户点名：优化手段、模型能力、pipeline 设计） | 指南文档（W-0~W-3 数据齐备后写） | 转 QED-072-A（A-4） |
+| W-7 | 根侧请求提交：`task/step` 透传 REQ（P-4）；registry `context` 参数与 19000 口径对齐 | 根仓 REQ 文本，交用户执行 | 转 QED-072-A（A-5） |
+| W-8 | prompt 集中注册表收口（D-7 裁决）：内联 prompt 入册、`book-eval` 与论文模型面删除、骨架合一、孤儿守护测试、七处文档同步 | 注册表唯一事实源 + 守护测试绿 | **关闭时定案（2026-11-01）**：步骤 1~3 已交付（2026-09-29）；步骤 4 改由 QED-074 W-2 于 2026-09-30 交付；步骤 5（agentic 三条入册）转 QED-073 W-12 与 LangChain 退役同批处理（Q72-g 随之消解）；步骤 6~7 由 QED-074 W-1/W-4 于 2026-11-01 交付 |
 
 ## 验证与验收
 
@@ -239,11 +238,17 @@
 3. 迁 `book-query/variants@v1`、`book-confirm/assess@v1`、`mainline-prefill/prefill@v1` 入注册表
    ——**文案零改动、版本号不动**，`qed_llm_calls.prompt_template` 历史留痕仍可比对。
 4. ~~删 `bailian.py` 论文模型面（两条 prompt 及其 `plan`/`assess`）~~ **取消（2026-09-29 QED-074 改判）**：
-   两条 prompt 改为迁入注册表，空窗取消、Q72-f 随之作废；本步落地移交 QED-074 W-2（待「开始执行」）。
-5. 纳入 agentic 三条；只搬文案与模板编号，**不合并并行会话的未提交逻辑改动**，以其自带
+   两条 prompt 改为迁入注册表，空窗取消、Q72-f 随之作废；本步落地移交 QED-074 W-2（2026-09-30 用户裁决：Q74-b＝迁入保持 `@v1`，`@v2` 升代归 068-S3；Q74-f＝由本窗口执行）；**2026-09-30 已交付**（两条在册 `@v1`、出站载荷 IDENTICAL、豁免清单减至 3 条，证据见 QED-074 计划 7.3）。
+5. 纳入 agentic 三条；只搬文案与模板编号，~~不合并并行会话的未提交逻辑改动~~（该表述已过期，见下），以其自带
    `test_orchestration.py` 转绿为准；同期若对方在改同一文件则以对方为准、本步回退。
+   **2026-09-30 复核：本步前提受阻，待裁（Q72-g）**——两点实况变化：
+   - 验收前提当前不成立：`tests/test_orchestration.py::test_evidence_packer_trims_deterministically_and_records_budget_omissions` 已随并发会话提交 `94c95f2` **进入 HEAD 并保持红**（台账 BUG-002，2026-09-26 登记「本会话不代改」）。单跑实况 `assert ['wiki-01'] == ['wiki-01', 'mit-01']`（`tests/test_orchestration.py:244`，180 token 预算下 packer 少保一条源）；`git status` 对 `tests/test_orchestration.py` 与 `src/qed_tracker/orchestration/` 均为空，即红完全活在 HEAD，与 `prompt_lab`/`providers` 零交集（QED-074 W-2 交付前后同红）。
+   - 「对方未提交 WIP」表述已过期：`src/qed_tracker/orchestration/`（三条 agentic 编号所在 `pipeline.py` 与 `runner.py`）现已全部在册，本步不再是「合并对方未提交改动」，而是**对 HEAD 在册文件的常规改造**，同步义务回到本任务自身。
+   两种处置待用户裁：
+   - **甲（先修红再纳入）**：BUG-002 由编排线（QED-067 窗口）先定性并修复——判 packer 行为正确还是测试期望过期——本步在其转绿后执行，验收口径不变；代价是本步继续排队。
+   - **乙（解耦推进）**：本步验收改为「`tests/test_orchestration.py` 的失败集合不新增，且三条 agentic 编号入册后由其自带用例证明 messages/validator 等价」，BUG-002 留给编排线自行收口；代价是全量门禁长期带一条已知红，「完成门禁全绿」须逐项举证归因（本轮 W-2 已按此口径交付）。
 6. 文档同步面：`design/exploration-pipeline.md`（注册表口径 + 清单）、`design/paper-discovery.md`
-   （模型面空窗口径）、`architecture/code-map.md`、`architecture/database-shared-tables.md:348-350`
+   （模型面空窗口径）、`architecture/code-map.md`、`architecture/database-design.md`（5.8 节）
    模板清单、`design/main-line-curriculum.md:88`、`design/download-pipeline.md:213/243/363/365`。
 7. 顺带修已查实漂移：`exploration-pipeline.md:109-110` 声称 `list_templates()` 供
    `/prompt-templates` 与 CLI `templates` 使用，**两个入口均已不在代码里**（QED-071 死码批清理时
@@ -315,8 +320,15 @@
 | Q72-d | 27B（registry `context=8192`）在本地链路里的位置 | 不用＝少一个退路；用＝窗口反而更小，与 D-5 冲突 |
 | Q72-e | `task/step` 留痕是否仍提根侧 REQ | 不提＝顺序只能靠 `prompt_template` + `id`；提＝根侧排期成本（067 已定 A 方案，本任务沿用） |
 | Q72-f | ~~W-8 步骤 4 删论文模型面后的空窗形态~~ **已作废（2026-09-29 用户裁决回退步骤 4）**：论文模型面不删、空窗取消 | 原两选项（A 连 `BailianPaperAdvisor` 类与测试删净 / B 保留类只摘 prompt 文案）随 QED-074 W-2「迁入注册表」不再需要 |
+| Q72-g | W-8 步骤 5 的验收前提（`test_orchestration.py` 转绿）当前不成立——BUG-002 的红已随 `94c95f2` 进 HEAD，该由谁修、何时修 | 甲＝先修红再纳入（口径不变，本步继续排队）；乙＝解耦推进（本步以「失败集合不新增」为准，代价是全量门禁长期带一条已知红）。两种都不改 BUG-002 归属：修复动作属编排线，本窗口不代改 |
 
 ## 关闭与归档
 
 关闭时按 `qed-closeout`：todo 移 `completed.md`、本计划按 ADR 0009 做 Retain/Delete 判定
 （预期 Retain，理由：预算表与本地模型能力口径是后续 `guides/` 文档的事实源）。
+
+- **关闭执行（2026-11-01）**：用户裁决「QED-072 和 QED-074 可以开始收尾，基本内容已经定下来」。
+  本计划立案前提已被 QED-074 改判，实际交付＝W-0 取证结论（预算阶梯 31~35、论文两契约 36/37）
+  与 W-8 步骤 1~3；W-4 取消、W-8 步骤 4 由 074 W-2 交付、步骤 5 转 QED-073 W-12、步骤 6~7 由
+  074 W-1/W-4 交付。W-1/W-2/W-3/W-6/W-7 与 Q72-c/Q72-d 转 QED-072-A（`docs/plans/2026-11-01-llm-chain-residuals.md`）。
+  归档判定 Retain，正文移入 `docs/history/baselines/`。

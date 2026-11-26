@@ -10,9 +10,9 @@
 
 > 本文档承接原 plans `2026-09-knowledge-import.md`、`2026-08-knowledge-dual-flow.md` 与
 > `2026-09-qt-schema-restructure.md` 的已确认裁决，作为**手动知识入口 + docs/knowledge
-> 标准答案目录**的唯一设计事实源。qt_* 表结构 DDL 见
-> [数据库专用表设计](../architecture/database-private-tables.md)，qed_* 共享表契约与状态机
-> 写主体见[数据库共享表设计](../architecture/database-shared-tables.md)，本文档只链接不复制。
+> 标准答案目录**的唯一设计事实源。qt_* 表结构 DDL 与 qed_* 共享表受托建表面见
+> [数据库设计](../architecture/database-design.md)（共享表形状正本归根仓 master，该文档镜像），
+> 本文档只链接不复制。
 
 ## 目的与边界
 
@@ -127,12 +127,15 @@ QED-050 设计手动+自动双轨知识获取：
 - 字段级规则（对齐 LLM 模板 `validate` 与导入校验器 `validate_course`）：
   - `set_no`：1~4 中文套 / `en` 英文对照 / 空串=资料归类行（0=other_material 顺序行）。
   - `position` 五档：`beginner/intermediate/advanced/comprehensive/elective`。
-  - `intro`：120 字以上套级散文（是什么/为何选/学什么/怎么学/提及平行读物）。
+  - `intro`：100 字以上套级散文（是什么/为何选/学什么/怎么学/提及平行读物）。
   - `textbook_ref`：非空数组，多卷各一条；`exercise_ref` 为 `null` 或数组（roles 须含
     `exercises`）；`parallel_ref` 为 `null` 或数组。
   - ref 条目字段：`title`（≤256）、`part`（受控：空串/上册/下册/Vol.1~3）、
     `authors`（结构化 `[{name, role:"author|translator"}]`，非空）、`publisher`/`edition`、
     `year`（整数或 null）、`language`（`zh`/`en`）、`roles`（`textbook`/`exercises`/`solutions`）。
+  - 教材本身自带成体系习题时即「教材 + 习题集」合体（上例）：`textbook_ref` 条目 roles 同时含
+    `exercises`、`exercise_ref` 为 `null`，不另配习题槽；探索链路提名层的 `exercises_included`
+    声明即落此形（见[探索管线](exploration-pipeline.md)「课程探索」）。
 - `test_knowledge_import.py::test_knowledge_docs_courses_conform_to_contract` 遍历
   `docs/knowledge/math-advanced/*.json`（含 `template.json` 契约范本）守护本契约。
 
@@ -226,7 +229,7 @@ QED-050 设计手动+自动双轨知识获取：
 | 2 | 用户确认 domain（可先 PATCH 修改） | `POST /api/v1/domains/{id}/confirm`（双分支） | 含 courses → **待确认**（task_id=null）；不含 → **探索中**（异步 courses@v8） | 含 courses 分支写 courses.json |
 | 3 | 课程名单就绪（两条到达路径） | a) 轮询 `GET /api/v1/tasks/{task_id}`；b) 捷径 `POST /api/v1/domains/{id}/courses/import` | 探索中 → **待确认** | 写 courses.json（捷径分支） |
 | 4 | 用户确认课程名单（apply 全保留语义） | `POST /api/v1/domains/{id}/apply-results` | 待确认 → **已完成** | 领域探索管线完成 |
-| 5 | 逐门课程探索（tutorials@v2） | `POST /api/v1/courses/{course_id}/prompt-explores/dry-run` + 后台 run | 课程行：→ 探索中 → 待确认 | 教程 pending |
+| 5 | 逐门课程探索（五步链 nominations@v4 → tutorials@v5） | `POST /api/v1/courses/{course_id}/prompt-explores/dry-run` + 后台 run | 课程行：→ 探索中 → 待确认 | 教程 pending |
 | 6 | 用户审阅教程（确认或修改并确认） | `POST /api/v1/courses/{course_id}/apply-results` | 待确认 → **已完成** | tutorials 落库 |
 
 - **步骤 1**：`POST /domains/import` 写入 `raw/{domain_id}/domains.json`，不直接写库
@@ -309,8 +312,7 @@ docs/knowledge/
 | --- | --- |
 | [探索管线设计](exploration-pipeline.md) | 自动轨（LLM）与手动轨共用同一状态机 |
 | [下载管线设计](download-pipeline.md) | 书籍 PDF 导入的下载执行语义（唯一事实源） |
-| [数据库共享表设计](../architecture/database-shared-tables.md) | 状态机写主体（领域 6 态 / 课程 5 态）、写权限例外（唯一事实源） |
-| [数据库专用表设计](../architecture/database-private-tables.md) | qt_knowledge/qt_books DDL 与 ID 规则（qed_domain/qed_course 见共享表设计） |
+| [数据库设计](../architecture/database-design.md) | 状态机写主体（领域 6 态 / 课程 5 态）、写权限例外（共享表形状正本归根仓 master，本文镜像）；qt_knowledge/qt_books DDL 与 ID 规则（本项目正本） |
 | [架构 API](../architecture/api.md) | domains/import、courses/knowledge、knowledge/confirm 端点定义 |
 | [探索管线设计](exploration-pipeline.md) 基线 | 标准答案数据为探索产出对照基准 |
 | [教程命名规范设计（已归档）](../history/baselines/2026-08-tutorial-naming.md) | 已并入本文档「教程命名规范」节（2026-09-07，ADR 0008） |

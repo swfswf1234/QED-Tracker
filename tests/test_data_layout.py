@@ -142,7 +142,7 @@ def test_paper_service_lands_in_general_papers_by_year(tmp_path, pdf_bytes):
     manager = _manager_with(pdf_bytes)
     service = PaperService(FakeArxiv(), ResourceService(tmp_path, manager))
     try:
-        record = service.download(candidate)
+        record = service.download(candidate, domain_id="math")
     finally:
         service.close()
     expected = raw_general_dir(tmp_path) / "papers" / "2024" / f"2401.00001_{record.sha256[:8]}.pdf"
@@ -212,14 +212,16 @@ def test_source_never_writes_axiom_transfer_island():
 
 
 def test_source_never_writes_resources_island():
-    """①′ src/ 全仓不出现岛目录路径字面量（`"qed-tracker" / "meta" / "resources"` 的
-    带引号构件）——资源 JSON 岛已退役（QED-071 B 轮），内容身份只存 qt_books 三列；
-    docstring 里的历史说明不带引号，不会误伤。"""
-    offenders = [
-        path.relative_to(REPO_ROOT).as_posix()
-        for path in sorted((REPO_ROOT / "src").rglob("*.py"))
-        if '"resources"' in path.read_text(encoding="utf-8") or '"meta"' in path.read_text(encoding="utf-8")
-    ]
+    """①′ src/ 全仓不出现岛目录路径构件（`"qed-tracker" / "meta" / "resources"` 的
+    带引号路径段）——资源 JSON 岛已退役（QED-071 B 轮），内容身份只存 qt_books 三列；
+    docstring 里的历史说明不带引号，不会误伤。
+    2026-10-23 收窄（承接根仓库 REQ-121）：判据由裸 `"meta"` 字面量改为**路径构件**，
+    因 `qt_books.meta` 扩展槽的合法 JSON 键访问（`payload.get("meta")`）与岛目录无关。"""
+    offenders = []
+    for path in sorted((REPO_ROOT / "src").rglob("*.py")):
+        text = path.read_text(encoding="utf-8")
+        if '"resources"' in text or any(seg in text for seg in ('"meta" / "', '"meta"/', '"meta\\"')):
+            offenders.append(path.relative_to(REPO_ROOT).as_posix())
     assert offenders == []
 
 

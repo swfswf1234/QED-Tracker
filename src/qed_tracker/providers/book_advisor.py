@@ -27,7 +27,7 @@ from qed_tracker.prompt_lab.templates import get_template
 T = TypeVar("T")
 
 
-class BailianBookAdvisor:
+class LlmBookAdvisor:
     contract_version = "book-eval-v1"
 
     def __init__(
@@ -152,7 +152,7 @@ class BailianBookAdvisor:
             try:
                 return validate(json.loads(repaired))
             except (json.JSONDecodeError, ValueError, TypeError) as exc:
-                raise ValueError(f"百炼结构化响应无效：{exc}") from first_error
+                raise ValueError(f"结构化响应无效：{exc}") from first_error
 
     def _complete(self, messages: list[dict[str, str]], *, template_id: str) -> str:
         if not self.llm_client.is_gateway and not self.llm_client.configured:

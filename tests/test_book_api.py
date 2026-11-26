@@ -3,7 +3,8 @@
 覆盖：书库化创建（201/409/422）、原地登记与人工导入（mark_owned 唯一写入口、
 D9 命名、无归属 422、不覆盖用户文件 409、跳过初筛门槛）、书级 fetch（202、
 任务成功 owned / 已 owned no-op / 退役 409）、教程级 fetch（refs 聚合 /
-include_parallel / 404）、同书与同教程活动任务查重 409、内容身份三列约束 409（D17 兜底）。
+include_parallel / 404）、同书与同教程活动任务查重 409、内容身份三列约束 409（D17 兜底）、
+书级扩展槽写面（PATCH /books/{id} 的 meta 按键合并与 GET 全列透传，承接根仓库 REQ-121）。
 
 默认测试不访问公网：providers 为假实现，下载走 MockTransport；LLM 由
 monkeypatch 清空。
@@ -218,6 +219,74 @@ def test_create_book_duplicate_409(client):
     resp = client.post("/api/v1/books", json=payload)
     assert resp.status_code == 409
     assert resp.json()["detail"]["code"] == "BOOK_ALREADY_EXISTS"
+
+
+# ---------------- 书库枚举（GET /books，QED-068 A 步） ----------------
+
+
+def _seed_library(repo) -> None:
+    """四行样本：域级书本 / 领域级论文 / 课程级论文 / 他领域书本。"""
+    repo.create_book(f"{ABBR}-b01", title="微积分学教程", language="zh", domain_id="math")
+    repo.create_book("math-b01", title="Attention Is All You Need", language="en",
+                     domain_id="math", kind="paper")
+    repo.create_book("math-b02", title="Deep Residual Learning", language="en",
+                     domain_id="math", kind="paper", course_id=COURSE)
+    repo.create_book("cs-b01", title="CSAPP", language="zh", domain_id="cs")
+
+
+def test_list_books_rows_carry_kind_and_course(client, repo):
+    _seed_library(repo)
+    resp = client.get("/api/v1/books")
+    assert resp.status_code == 200
+    rows = resp.json()
+    assert len(rows) == 4
+    assert all("kind" in row and "course_id" in row for row in rows)
+    by_id = {row["book_id"]: row for row in rows}
+    assert by_id[f"{ABBR}-b01"]["kind"] == "book"
+    assert by_id[f"{ABBR}-b01"]["course_id"] == ""
+    assert by_id["math-b01"]["kind"] == "paper"
+    assert by_id["math-b02"]["course_id"] == COURSE
+
+
+def test_patch_book_writes_meta_by_key_and_get_books_passes_it_through(client, repo):
+    """书级扩展槽写面（承接根仓库 REQ-121 R1 收窄＝meta.intro 键位）：只认 meta、按键合并、GET 全列透传。"""
+    _seed_library(repo)
+    resp = client.patch(f"/api/v1/books/{ABBR}-b01", json={"meta": {"intro": "本书讲什么"}})
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["meta"]["intro"] == "本书讲什么"
+
+    merged = client.patch(f"/api/v1/books/{ABBR}-b01", json={"meta": {"debug_flag": True}})
+    assert merged.json()["meta"] == {"intro": "本书讲什么", "debug_flag": True}
+    assert repo.get_book(f"{ABBR}-b01").meta == {"intro": "本书讲什么", "debug_flag": True}
+    listed = {row["book_id"]: row for row in client.get("/api/v1/books").json()}
+    assert listed[f"{ABBR}-b01"]["meta"]["debug_flag"] is True
+
+    assert client.patch("/api/v1/books/nope-b01", json={"meta": {"a": 1}}).status_code == 404
+    assert client.patch(f"/api/v1/books/{ABBR}-b01", json={"meta": "文本"}).status_code == 422
+    assert client.patch(f"/api/v1/books/{ABBR}-b01", json={"notes": "x"}).status_code == 422
+
+
+def test_list_books_filters_are_anded(client, repo):
+    _seed_library(repo)
+    papers = client.get("/api/v1/books", params={"kind": "paper"}).json()
+    assert {row["book_id"] for row in papers} == {"math-b01", "math-b02"}
+    books = client.get("/api/v1/books", params={"kind": "book"}).json()
+    assert {row["book_id"] for row in books} == {f"{ABBR}-b01", "cs-b01"}
+    assert [row["book_id"] for row in client.get("/api/v1/books", params={"domain_id": "cs"}).json()] == ["cs-b01"]
+    landed = client.get("/api/v1/books", params={"kind": "paper", "course_id": COURSE}).json()
+    assert [row["book_id"] for row in landed] == ["math-b02"]
+    # 空串=不过滤（与 GET /knowledge 同口径）
+    assert len(client.get("/api/v1/books", params={"kind": "", "course_id": "", "domain_id": ""}).json()) == 4
+
+
+def test_list_books_invalid_kind_422_and_no_hit_empty_array(client, repo):
+    _seed_library(repo)
+    # blog/webpage 已随 QED-076 裁决 2 进入 BookKind；用枚举外值测 422
+    resp = client.get("/api/v1/books", params={"kind": "patent"})
+    assert resp.status_code == 422
+    assert resp.json()["detail"]["code"] == "INVALID_PARAMS"
+    assert client.get("/api/v1/books", params={"domain_id": "physics"}).json() == []
+    assert client.get("/api/v1/books", params={"kind": "paper", "course_id": "09_unknown"}).json() == []
 
 
 # ---------------- 原地登记（POST /books/{id}/register） ----------------
@@ -531,8 +600,10 @@ def test_book_cancel_wrong_state_409(client, repo):
 def test_book_start_fail_verify_lifecycle(client, repo):
     _make_book(repo, f"{ABBR}-b12")
     repo.decide_book(f"{ABBR}-b12")
-    assert client.post(f"/api/v1/books/{ABBR}-b12/start").json()["status"] == "downloading"
-    assert client.post(f"/api/v1/books/{ABBR}-b12/fail").json()["status"] == "failed"
+    # QED-076 拆列：下载生命周期走 download_state，选用态 status 恒 decided
+    start = client.post(f"/api/v1/books/{ABBR}-b12/start").json()
+    assert start["download_state"] == "downloading" and start["status"] == "decided"
+    assert client.post(f"/api/v1/books/{ABBR}-b12/fail").json()["download_state"] == "failed"
     repo.start_download(f"{ABBR}-b12")
-    repo.mark_owned(f"{ABBR}-b12", file_path="raw/math/math_analysis/x.pdf", status="downloaded")
-    assert client.post(f"/api/v1/books/{ABBR}-b12/verify").json()["status"] == "verified"
+    repo.mark_owned(f"{ABBR}-b12", file_path="raw/math/math_analysis/x.pdf", download_state="downloaded")
+    assert client.post(f"/api/v1/books/{ABBR}-b12/verify").json()["download_state"] == "verified"

@@ -1,6 +1,6 @@
 """QED-067-1 网关端到端冒烟：真实调用 8900 网关跑通领域/课程两轮编排链。
 
-目的（计划 `docs/plans/2026-09-14-local-llm-langchain.md` 工作项 1）：
+目的（计划 `docs/history/baselines/2026-09-14-local-llm-langchain.md` 工作项 1）：
 1. 确认 `qed-engine` 模式经 8900 调用成功，且 `qed_llm_calls` 留痕可按顺序回读；
 2. 确认网关载荷实际支持的留痕字段（当前无 `task/step` 透传，见计划「067-1 结论」）。
 

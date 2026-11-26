@@ -16,7 +16,12 @@ from qed_tracker.orchestration.config import (
     load_pipeline,
     load_skill,
 )
-from qed_tracker.orchestration.evidence import EvidencePacker, EvidenceSource
+from qed_tracker.orchestration.evidence import (
+    EvidencePacker,
+    EvidenceSource,
+    render_evidence_text,
+    weighted_tokens,
+)
 from qed_tracker.orchestration.lcel import LlmChatModel
 from qed_tracker.orchestration.pipeline import (
     OrchestrationError,
@@ -191,6 +196,24 @@ max_payload_tokens: 5388
         load_skill(skill_path, pipeline=pipeline, catalog=catalog)
 
 
+def _source(sid, family, institution, excerpt, *, priority=0, language="zh", claims=("definition",),
+            locator="overview", excerpt_budget=0):
+    return EvidenceSource(
+        source_id=sid,
+        family=family,
+        institution=institution,
+        title="标题",
+        canonical_url=f"https://example.test/{sid}",
+        retrieved_at="2026-10-27T00:00:00Z",
+        excerpt=excerpt,
+        locator=locator,
+        claims=claims,
+        priority=priority,
+        language=language,
+        excerpt_budget=excerpt_budget,
+    )
+
+
 def test_evidence_packer_trims_deterministically_and_records_budget_omissions() -> None:
     sources = [
         EvidenceSource(
@@ -231,7 +254,9 @@ def test_evidence_packer_trims_deterministically_and_records_budget_omissions() 
         ),
     ]
 
-    packed = EvidencePacker(max_tokens=180).pack(
+    # 2400 是「3 源里保住 2 源」窗口的中点（2026-10-27 加权估算口径下实测窗口 [1941, 2831]）。
+    # 旧 230 是 `len/4` 低估口径的产物：同样的中文证据按真实上下文成本要 4 倍预算。
+    packed = EvidencePacker(max_tokens=2400).pack(
         domain_name="高等数学",
         scope_hint="本科",
         language="zh",
@@ -240,7 +265,7 @@ def test_evidence_packer_trims_deterministically_and_records_budget_omissions() 
         requested_families=("wikipedia", "MIT", "Stanford", "Tsinghua"),
     )
 
-    assert packed.estimated_tokens <= 180
+    assert packed.estimated_tokens <= 2400
     assert [source["source_id"] for source in packed.bundle["sources"]] == ["wiki-01", "mit-01"]
     assert packed.bundle["coverage"]["missing"] == [
         {"family": "Stanford", "reason": "omitted_for_budget"},
@@ -250,7 +275,9 @@ def test_evidence_packer_trims_deterministically_and_records_budget_omissions() 
 
 
 def test_evidence_packer_budgets_control_and_source_metadata() -> None:
-    packed = EvidencePacker(max_tokens=180).pack(
+    # 1800 是「单源超重元数据仍保住」窗口的中点（实测窗口 [1575, 2375]，保住时估算 1564 token；
+    # 摘录按 850 字配额收缩，标题/URL/定位各自按角色上限收缩，标识类字段永不参与内容收缩）。
+    packed = EvidencePacker(max_tokens=1800).pack(
         domain_name="领域名称" * 200,
         scope_hint="范围说明" * 200,
         language="zh",
@@ -272,9 +299,151 @@ def test_evidence_packer_budgets_control_and_source_metadata() -> None:
         requested_families=("wikipedia",),
     )
 
-    assert packed.estimated_tokens <= 180
+    assert packed.estimated_tokens <= 1800
     assert len(packed.bundle["query"]["domain_name"]) < len("领域名称" * 200)
     assert packed.bundle["sources"][0]["truncated"] is True
+
+
+def test_evidence_packer_honours_a_source_level_excerpt_budget() -> None:
+    """课程索引按语种配额（英文 2600）装不全，需源自带上限；普通正文仍走语种配额。"""
+    excerpt = "- 18.100 Real Analysis\n" * 200
+
+    def excerpt_chars(budget: int) -> int:
+        packed = EvidencePacker(max_tokens=10_000).pack(
+            domain_name="数学（高等数学）",
+            scope_hint="本科-硕士",
+            language="zh",
+            phase="courses",
+            sources=[_source("mit-02-index", "MIT", "MIT", excerpt, language="en", excerpt_budget=budget)],
+            requested_families=("MIT",),
+        )
+        return len(packed.bundle["sources"][0]["excerpt"])
+
+    assert excerpt_chars(0) == 2600
+    assert excerpt_chars(3400) == 3400
+
+
+def test_evidence_packer_prices_cjk_at_one_token_per_character() -> None:
+    """D-2 守护：旧 `len/4` 对中文低估 4 倍，窗口守卫形同虚设。"""
+    assert weighted_tokens("中" * 100) == 100
+    assert weighted_tokens("A" * 100) == 25
+
+    chinese = EvidencePacker(max_tokens=10_000).pack(
+        domain_name="高等数学",
+        scope_hint="本科",
+        language="zh",
+        phase="domain",
+        sources=[_source("wiki-01", "wikipedia", None, "定" * 850)],
+        requested_families=("wikipedia",),
+    )
+    assert chinese.estimated_tokens >= 850, "850 个汉字不得按 213 token 记账"
+
+
+def test_evidence_packer_gives_the_excerpt_a_role_quota_not_a_field_average() -> None:
+    """D-2 守护：字段额度不再按 field_count 平摊（旧口径三源四族时摘录只剩 107 字）。"""
+    packed = EvidencePacker().pack(
+        domain_name="数学（高等数学）",
+        scope_hint="大学往上的知识内容（本科-硕士阶段）",
+        language="zh",
+        phase="domain",
+        sources=[
+            _source("wiki-01", "wikipedia", None, "定义证据。" * 400, priority=0),
+            _source("mit-01", "university", "MIT", "A" * 4000, priority=1, language="en"),
+            _source("tsinghua-01", "university", "Tsinghua", "专业介绍证据。" * 400, priority=2),
+        ],
+        requested_families=("wikipedia", "MIT", "Tsinghua"),
+    )
+    lengths = [source["excerpt"] and len(source["excerpt"]) for source in packed.bundle["sources"]]
+    assert len(packed.bundle["sources"]) == 3
+    assert min(lengths) >= 800, f"主体介绍被压成 {lengths}"
+
+
+def test_evidence_packer_drops_whole_sources_instead_of_clipping_prose() -> None:
+    """预算收紧时丢整条并记 omitted，留下的摘录仍取满角色配额。"""
+    packed = EvidencePacker(max_tokens=2000).pack(
+        domain_name="高等数学",
+        scope_hint="本科",
+        language="zh",
+        phase="domain",
+        sources=[
+            _source("wiki-01", "wikipedia", None, "定" * 900, priority=0),
+            _source("mit-01", "university", "MIT", "课" * 900, priority=1),
+            _source("stanford-01", "university", "Stanford", "先" * 900, priority=2),
+        ],
+        requested_families=("wikipedia", "MIT", "Stanford"),
+    )
+    survivors = packed.bundle["sources"]
+    assert [source["source_id"] for source in survivors] == ["wiki-01", "mit-01"]
+    assert [len(source["excerpt"]) for source in survivors] == [850, 850]
+    assert {"family": "Stanford", "reason": "omitted_for_budget"} in packed.bundle["coverage"]["missing"]
+
+
+def test_evidence_packer_honours_max_sources_and_keeps_one_row_per_family() -> None:
+    """D-1 守护：条数上限是入参不是常量，且一族多页不得挤光另一族。"""
+    many = [
+        _source("wiki-01", "wikipedia", None, "定" * 100, priority=0),
+        _source("mit-01", "university", "MIT", "课" * 100, priority=1),
+        _source("mit-02", "university", "MIT", "选" * 100, priority=2),
+        _source("mit-03", "university", "MIT", "研" * 100, priority=3),
+        _source("tsinghua-01", "university", "Tsinghua", "专" * 100, priority=4),
+    ]
+    floored = EvidencePacker(max_tokens=10_000, max_sources=3).pack(
+        domain_name="计算机", scope_hint="本科", language="zh", phase="domain",
+        sources=many, requested_families=("wikipedia", "MIT", "Tsinghua"),
+    )
+    assert [source["source_id"] for source in floored.bundle["sources"]] == [
+        "wiki-01", "mit-01", "tsinghua-01",
+    ]
+
+    pure_priority = EvidencePacker(max_tokens=10_000, max_sources=3, family_floor=0).pack(
+        domain_name="计算机", scope_hint="本科", language="zh", phase="domain",
+        sources=many, requested_families=("wikipedia", "MIT", "Tsinghua"),
+    )
+    assert [source["source_id"] for source in pure_priority.bundle["sources"]] == [
+        "wiki-01", "mit-01", "mit-02",
+    ]
+    widened = EvidencePacker(max_tokens=10_000, max_sources=5).pack(
+        domain_name="计算机", scope_hint="本科", language="zh", phase="domain",
+        sources=many, requested_families=("wikipedia", "MIT", "Tsinghua"),
+    )
+    assert len(widened.bundle["sources"]) == 5
+
+
+def test_render_evidence_text_keeps_each_source_readable() -> None:
+    """参考输入按源分块（族/标题/选段/地址/正文），不再把转义 JSON 塞给模型。"""
+    packed = EvidencePacker().pack(
+        domain_name="高等数学",
+        scope_hint="本科-硕士",
+        language="zh",
+        phase="domain",
+        sources=[
+            _source("mit-01", "MIT", "MIT", "Degree options prose.", priority=0, locator="节「Degree Options」"),
+            _source("tsinghua-01", "Tsinghua", "Tsinghua", "专业介绍正文。", priority=1,
+                    locator="节「教育培养」"),
+        ],
+        requested_families=("wikipedia", "MIT", "Tsinghua"),
+    )
+    text = render_evidence_text(packed.bundle)
+    assert '\\"' not in text, "不得把 JSON 转义串当正文"
+    assert "【信源 1】MIT｜" in text and "【信源 2】Tsinghua｜" in text
+    assert "选段：节「Degree Options」" in text
+    assert "正文：\nDegree options prose." in text
+    assert "未能取得：wikipedia（not_collected）" in text
+    assert "学习层级范围：本科-硕士" in text
+
+
+def test_evidence_packer_scales_the_excerpt_quota_by_language() -> None:
+    """英文 1 字符≈0.25 token，故配额按语言分档；否则中文束会顶穿窗口。"""
+    packed = EvidencePacker(max_tokens=10_000).pack(
+        domain_name="Advanced Mathematics", scope_hint="undergraduate", language="en", phase="domain",
+        sources=[
+            _source("en-01", "university", "MIT", "A" * 4000, priority=0, language="en"),
+            _source("zh-01", "wikipedia", None, "定" * 900, priority=1, language="zh"),
+        ],
+        requested_families=("MIT", "wikipedia"),
+    )
+    by_id = {source["source_id"]: len(source["excerpt"]) for source in packed.bundle["sources"]}
+    assert by_id == {"zh-01": 850, "en-01": 2600}
 
 
 def test_domain_phase_requires_existing_name_confirmation_guard() -> None:
@@ -342,18 +511,22 @@ def test_domain_phase_returns_existing_contract_and_keeps_citations_in_trace() -
 
 
 def test_courses_phase_returns_existing_courses_contract_after_domain_confirmation() -> None:
+    base = {
+        "aliases": [],
+        "track": "分析",
+        "summary": "系统学习极限、连续、微分、积分与级数等基本理论，训练严谨推理与证明能力，并建立后续实分析、拓扑、微分方程等课程所需的概念框架、计算方法和抽象分析基础。",
+        "university_basis": ["MIT 官方课程页"],
+        "stage": "基础",
+        "prerequisites": [],
+    }
     courses = {
         "courses": [
-            {
-                "course_id": "math_analysis",
-                "name": "数学分析",
-                "aliases": ["微积分"],
-                "track": "分析",
-                "summary": "系统学习极限、连续、微分、积分与级数等基本理论，训练严谨推理与证明能力，并建立后续实分析、拓扑、微分方程等课程所需的概念框架、计算方法和抽象分析基础。",
-                "university_basis": ["MIT 官方课程页"],
-                "stage": "基础",
-                "prerequisites": [],
-            }
+            {"course_id": "math_analysis", "name": "数学分析", "aliases": ["微积分"], **base},
+            {"course_id": "linear_algebra", "name": "高等代数", **base},
+            {"course_id": "probability", "name": "概率论与数理统计", **base},
+            {"course_id": "ode", "name": "常微分方程", **base},
+            {"course_id": "complex_analysis", "name": "复变函数", **base},
+            {"course_id": "real_analysis", "name": "实变函数", **base},
         ],
         "notes": "先完成基础分析，再进入后续主干课程。",
         "evidence_refs": ["mit-01"],

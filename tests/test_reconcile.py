@@ -48,7 +48,7 @@ def _seed_owned(repo: KnowledgeRepository, tmp_path, pdf_bytes: bytes, *,
                 rel: str = "raw/math/math_analysis/数学分析原理.pdf"):
     repo.create_book(book_id, title="数学分析原理", part="", roles=["textbook"],
                      authors=[], language="zh", domain_id="math")
-    repo.mark_owned(book_id, file_path=rel, status="downloaded")
+    repo.mark_owned(book_id, file_path=rel, download_state="downloaded")
     target = tmp_path / rel
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(pdf_bytes)
@@ -97,7 +97,7 @@ def test_reconcile_missing_file_keeps_columns_null(repo, tmp_path, pdf_bytes):
 def test_reconcile_invalid_pdf_is_not_filled(repo, tmp_path):
     repo.create_book("b01", title="坏文件", part="", roles=["textbook"],
                      authors=[], language="zh", domain_id="math")
-    repo.mark_owned("b01", file_path="raw/math/math_analysis/坏.pdf", status="downloaded")
+    repo.mark_owned("b01", file_path="raw/math/math_analysis/坏.pdf", download_state="downloaded")
     target = tmp_path / "raw/math/math_analysis/坏.pdf"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(b"not a pdf")
@@ -109,7 +109,7 @@ def test_reconcile_invalid_pdf_is_not_filled(repo, tmp_path):
 def test_reconcile_path_escape_is_missing_not_outside_read(repo, tmp_path, pdf_bytes):
     repo.create_book("b01", title="越界", part="", roles=["textbook"],
                      authors=[], language="zh", domain_id="math")
-    repo.mark_owned("b01", file_path="../外部.pdf", status="downloaded")
+    repo.mark_owned("b01", file_path="../外部.pdf", download_state="downloaded")
     (tmp_path.parent / "外部.pdf").write_bytes(pdf_bytes)
     report = reconcile_content_identity(repo, tmp_path)
     assert report["items"][0]["status"] == "missing"

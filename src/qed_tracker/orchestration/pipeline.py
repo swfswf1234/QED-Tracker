@@ -51,7 +51,7 @@ def run_domain_phase(client: Any, evidence: PackedEvidence) -> PhaseResult:
             ("system", _SYSTEM_PROMPT),
             (
                 "human",
-                "按现有 domain@v4 字段和值域输出候选领域报告。"
+                "按现有 domain@v9 字段和值域输出候选领域报告。"
                 "EVIDENCE_BUNDLE_JSON:\n{bundle_json}",
             ),
         ]

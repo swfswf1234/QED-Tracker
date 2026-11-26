@@ -1,13 +1,16 @@
-"""知识/书库/渠道（qt_knowledge / qt_books / qt_sources）数据访问与状态机。
+"""知识/资源库/渠道（qt_knowledge / qt_books / qt_sources）数据访问与状态机。
 
-结构（docs/architecture/database-private-tables.md）：
+结构（docs/architecture/database-design.md）：
 qed_domain → qed_course → qt_knowledge（一行=一套教程/一组延展资料归类）→ qt_books
-（一行=域级书库一册）→ qt_sources（渠道尝试）。
+（一行=域级资源库一个资源）→ qt_sources（渠道尝试）。
 
-状态机：
+状态机（QED-076 拆列：选用态与下载态两套正交状态机）：
 - qt_knowledge：draft → confirmed。confirmed 为终态。
-- qt_books：candidate → decided / parallel；candidate/decided/parallel → retired。
+- qt_books.status（选用）：candidate → decided / parallel；candidate/decided/parallel → retired。
   retired 为终态。
+- qt_books.download_state（下载，仅 status=decided 可操作）：none → downloading →
+  downloaded → verified；downloading → failed（可重试回 downloading）；downloading → none（cancel）。
+  verified 为终态。
 """
 
 from __future__ import annotations
@@ -25,7 +28,17 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from qed_tracker.db.engine import utc_now
-from qed_tracker.db.models import BookStatus, KnowledgeStatus, QedCourse, QedDomain, QtBook, QtKnowledge, QtSource
+from qed_tracker.db.models import (
+    BookDownloadState,
+    BookKind,
+    BookStatus,
+    KnowledgeStatus,
+    QedCourse,
+    QedDomain,
+    QtBook,
+    QtKnowledge,
+    QtSource,
+)
 
 
 class InvalidTransition(RuntimeError):
@@ -58,16 +71,22 @@ _KNOWLEDGE_TRANSITIONS: dict[KnowledgeStatus, set[KnowledgeStatus]] = {
     KnowledgeStatus.CONFIRMED: set(),
 }
 
-_BOOK_TRANSITIONS: dict[BookStatus, set[BookStatus]] = {
+_SELECTION_TRANSITIONS: dict[BookStatus, set[BookStatus]] = {
     BookStatus.CANDIDATE: {BookStatus.DECIDED, BookStatus.PARALLEL, BookStatus.RETIRED},
-    BookStatus.DECIDED: {BookStatus.DOWNLOADING, BookStatus.RETIRED},
-    BookStatus.DOWNLOADING: {BookStatus.DOWNLOADED, BookStatus.FAILED, BookStatus.DECIDED, BookStatus.RETIRED},
-    BookStatus.DOWNLOADED: {BookStatus.VERIFIED, BookStatus.RETIRED},
-    BookStatus.VERIFIED: {BookStatus.RETIRED},
-    BookStatus.FAILED: {BookStatus.DOWNLOADING, BookStatus.RETIRED},  # 重试
     BookStatus.PARALLEL: {BookStatus.DECIDED, BookStatus.RETIRED},
+    BookStatus.DECIDED: {BookStatus.RETIRED},
     BookStatus.RETIRED: set(),
 }
+"""qt_books.status 选用状态机（QED-076 拆列：仅承载选用维度，下载态另立 download_state）。"""
+
+_DOWNLOAD_TRANSITIONS: dict[BookDownloadState, set[BookDownloadState]] = {
+    BookDownloadState.NONE: {BookDownloadState.DOWNLOADING},
+    BookDownloadState.DOWNLOADING: {BookDownloadState.DOWNLOADED, BookDownloadState.FAILED, BookDownloadState.NONE},
+    BookDownloadState.DOWNLOADED: {BookDownloadState.VERIFIED},
+    BookDownloadState.VERIFIED: set(),
+    BookDownloadState.FAILED: {BookDownloadState.DOWNLOADING},  # 重试
+}
+"""qt_books.download_state 下载状态机（QED-076 拆列：与选用态正交，仅 status=decided 可操作）。"""
 
 _COURSE_STAGES: frozenset[str] = frozenset({"未开始", "探索中", "待确认", "已完成", "失败"})
 """课程 exploration_stage 值域（5 态，**无「已生成」**；仅领域保留该态）。
@@ -90,6 +109,10 @@ _BOOK_ID_RE = re.compile(r"^[0-9a-z]+-b\d{2,}$")
 
 _COURSE_ABBR_MAX = 20
 """course_abbr 全名去下划线的长度上限；超过则用词首字母缩略（QED-062）。"""
+
+_ARXIV_SOURCE_CHANNEL = "arxiv"
+"""论文内容身份渠道取值（QED-068 B 步）：adopt 建 `kind=paper` 书行时写
+`qt_sources(channel=arxiv, provider_id=<arXiv ID>)`，查重即以该行为准。"""
 
 
 def _course_abbr(course_id: str) -> str:
@@ -769,6 +792,8 @@ class KnowledgeRepository:
         roles: list[str] | None = None,
         status: str = BookStatus.CANDIDATE.value,
         domain_id: str = "",
+        kind: str = BookKind.BOOK.value,
+        course_id: str = "",
         notes: str | None = None,
     ) -> QtBook:
         """幂等插入：book_id 由调用者传入（服务端生成 {abbr}-b{NN}，域内递增）。"""
@@ -787,7 +812,9 @@ class KnowledgeRepository:
                     language=language,
                     roles=roles or [],
                     status=status,
+                    kind=kind,
                     domain_id=domain_id,
+                    course_id=course_id,
                 )
                 if notes:
                     row.notes = notes
@@ -796,10 +823,131 @@ class KnowledgeRepository:
             session.commit()
             return row
 
-    def list_books(self, knowledge_id: str | None = None) -> list[QtBook]:
+    @staticmethod
+    def _paper_abbr(domain_id: str) -> str:
+        """论文书行缩写（待裁项 #2 裁决＝领域 abbr）：领域 id 去非 [0-9a-z] 字符，>20 用分段首字母。"""
+        segments = [part for part in re.split(r"[^0-9a-z]+", (domain_id or "").lower()) if part]
+        if not segments:
+            raise ValueError(f"领域标识无法生成 book_id 缩写：{domain_id}")
+        abbr = "".join(segments)
+        if len(abbr) > _COURSE_ABBR_MAX:
+            abbr = "".join(part[0] for part in segments)
+        return abbr
+
+    def find_paper_by_arxiv(self, arxiv_id: str) -> QtBook | None:
+        """论文内容身份查重：`qt_sources(channel=arxiv)` 的 provider_id 命中即复用其书行。"""
+        key = (arxiv_id or "").strip()
+        if not key:
+            return None
+        with self._session_factory() as session:
+            source = session.scalars(
+                select(QtSource).where(QtSource.channel == _ARXIV_SOURCE_CHANNEL, QtSource.provider_id == key)
+            ).first()
+            if source is None:
+                return None
+            return session.get(QtBook, source.book_id)
+
+    def adopt_paper(
+        self,
+        *,
+        domain_id: str,
+        arxiv_id: str,
+        title: str,
+        course_id: str = "",
+        authors: list[str] | None = None,
+        year: int | None = None,
+        page_url: str = "",
+        download_url: str = "",
+        language: str = "en",
+    ) -> dict[str, Any]:
+        """论文采纳（QED-068 B 步）：单事务建 `kind=paper` 书行 + arXiv 内容身份。
+
+        幂等键=arXiv ID（`qt_sources(channel=arxiv)`）——同 id 二次采纳复用既有行返回
+        duplicated，不重复建行。落位＝`domain_id` 必填且须已登记（⑤′ 论文无默认桶），
+        `course_id` 非空时须属于该领域（课程=逻辑分组，物理仍落领域通用桶）。书行停在
+        candidate 态：下载由调用方显式走 `POST /books/{book_id}/fetch`（不自动下载）。
+        """
+        bucket = (domain_id or "").strip()
+        identifier = (arxiv_id or "").strip()
+        book_title = (title or "").strip()
+        if not bucket:
+            raise ValueError("论文采纳需要显式落位领域（无默认桶）")
+        if not identifier:
+            raise ValueError("论文采纳需要 arXiv ID（内容身份）")
+        if not book_title:
+            raise ValueError("论文采纳需要标题")
+        with self._session_factory() as session:
+            if session.get(QedDomain, bucket) is None:
+                raise ValueError(f"论文落位领域不存在：{bucket}")
+            placement = (course_id or "").strip()
+            if placement:
+                course = session.get(QedCourse, placement)
+                if course is None:
+                    raise ValueError(f"论文落位课程不存在：{placement}")
+                if course.domain_id != bucket:
+                    raise ValueError(f"课程 {placement} 不属于落位领域 {bucket}")
+            existing = session.scalars(
+                select(QtSource).where(QtSource.channel == _ARXIV_SOURCE_CHANNEL,
+                                       QtSource.provider_id == identifier)
+            ).first()
+            if existing is not None and session.get(QtBook, existing.book_id) is not None:
+                return {"book_id": existing.book_id, "status": "duplicated", "arxiv_id": identifier}
+            abbr = self._paper_abbr(bucket)
+            max_nn = 0
+            for book in session.scalars(select(QtBook).where(QtBook.domain_id == bucket)):
+                match = re.search(r"-b(\d+)$", book.book_id)
+                if match:
+                    max_nn = max(max_nn, int(match.group(1)))
+            book_id = f"{abbr}-b{max_nn + 1:02d}"
+            if not _BOOK_ID_RE.fullmatch(book_id) or len(book_id) > 32:
+                raise ValueError(f"论文 book_id 生成不合法：{book_id}")
+            row = QtBook(
+                book_id=book_id,
+                title=book_title,
+                part="",
+                original_title=None,
+                authors=[{"name": name, "role": "author"} for name in (authors or []) if name],
+                publisher="arXiv",
+                edition="",
+                year=year,
+                language=language,
+                roles=[],
+                status=BookStatus.CANDIDATE.value,
+                kind=BookKind.PAPER.value,
+                domain_id=bucket,
+                course_id=placement,
+            )
+            _touch(row, created=True)
+            session.add(row)
+            session.add(QtSource(
+                source_id=_id("src", book_id, _ARXIV_SOURCE_CHANNEL, identifier, uuid.uuid4().hex[:8]),
+                book_id=book_id,
+                channel=_ARXIV_SOURCE_CHANNEL,
+                provider_id=identifier,
+                page_url=page_url,
+                download_url=download_url,
+                ok=False,
+                note="adopt 登记（arXiv 内容身份，未下载）",
+                attempted_at=utc_now(),
+            ))
+            session.commit()
+            return {"book_id": book_id, "status": "created", "arxiv_id": identifier}
+
+    def list_books(
+        self,
+        knowledge_id: str | None = None,
+        *,
+        kind: str | None = None,
+        domain_id: str | None = None,
+        course_id: str | None = None,
+    ) -> list[QtBook]:
         """列书库行：无 knowledge_id → 域级书库全量；给定 → 该教程 refs 聚合的书
         （textbook_ref/exercise_ref/parallel_ref 的 book_id 去重；书库化多对多，
-        归属由 refs 承载，QtBook 无 knowledge_id 列）。"""
+        归属由 refs 承载，QtBook 无 knowledge_id 列）。
+
+        kind/domain_id/course_id 为 AND 过滤（QED-068 A 步书库枚举）：空串/None 不过滤；
+        course_id 精确匹配，领域级行（course_id=''）不命中非空过滤。
+        """
         with self._session_factory() as session:
             statement = select(QtBook).order_by(QtBook.created_at)
             if knowledge_id:
@@ -810,11 +958,32 @@ class KnowledgeRepository:
                 if not book_ids:
                     return []
                 statement = statement.where(QtBook.book_id.in_(book_ids))
+            if kind:
+                statement = statement.where(QtBook.kind == kind)
+            if domain_id:
+                statement = statement.where(QtBook.domain_id == domain_id)
+            if course_id:
+                statement = statement.where(QtBook.course_id == course_id)
             return list(session.scalars(statement))
 
     def get_book(self, book_id: str) -> QtBook | None:
         with self._session_factory() as session:
             return session.get(QtBook, book_id)
+
+    def update_book_meta(self, book_id: str, meta: dict[str, Any]) -> QtBook:
+        """扩展槽按键合并写入（REQ-118 守则＝试验字段先入 meta；根仓库 REQ-121 书级简介键位＝meta.intro）。
+
+        只并入参键、不清已存键；其余列不经本方法改写（值域与审计归本仓自身定档）。
+        """
+        with self._session_factory() as session:
+            row = session.get(QtBook, book_id)
+            if row is None:
+                raise KeyError(f"书籍不存在：{book_id}")
+            row.meta = {**(row.meta or {}), **meta}
+            row.updated_at = utc_now()
+            session.commit()
+            session.refresh(row)
+            return row
 
     def _transition_book(self, book_id: str, target: BookStatus, **fields: Any) -> QtBook:
         with self._session_factory() as session:
@@ -822,8 +991,8 @@ class KnowledgeRepository:
             if row is None:
                 raise KeyError(f"书籍不存在：{book_id}")
             current = BookStatus(row.status)
-            if target not in _BOOK_TRANSITIONS[current]:
-                raise InvalidTransition(f"书籍状态迁移非法：{current.value} → {target.value}")
+            if target not in _SELECTION_TRANSITIONS[current]:
+                raise InvalidTransition(f"书籍选用状态迁移非法：{current.value} → {target.value}")
             row.status = target.value
             for key, value in fields.items():
                 setattr(row, key, value)
@@ -831,8 +1000,28 @@ class KnowledgeRepository:
             session.commit()
             return row
 
+    def _transition_download(self, book_id: str, target: BookDownloadState, **fields: Any) -> QtBook:
+        """下载状态机迁移（QED-076 拆列）：仅 status=decided 的书可操作下载生命周期。"""
+        with self._session_factory() as session:
+            row = session.get(QtBook, book_id)
+            if row is None:
+                raise KeyError(f"书籍不存在：{book_id}")
+            if row.status != BookStatus.DECIDED.value:
+                raise InvalidTransition(
+                    f"仅选用（decided）书可操作下载状态，当前 status={row.status}（QED-076）"
+                )
+            current = BookDownloadState(row.download_state)
+            if target not in _DOWNLOAD_TRANSITIONS[current]:
+                raise InvalidTransition(f"书籍下载状态迁移非法：{current.value} → {target.value}")
+            row.download_state = target.value
+            for key, value in fields.items():
+                setattr(row, key, value)
+            row.updated_at = utc_now()
+            session.commit()
+            return row
+
     def decide_book(self, book_id: str) -> QtBook:
-        """candidate → decided（人工决定选用）。"""
+        """candidate/parallel → decided（人工决定选用）。"""
         return self._transition_book(book_id, BookStatus.DECIDED)
 
     def retire_book(self, book_id: str, *, reason: str = "") -> QtBook:
@@ -841,11 +1030,11 @@ class KnowledgeRepository:
 
     # ---------------- 登记服务（QED-050 阶段5：唯一写 holding/file_path 入口） ----------------
 
-    def mark_owned(self, book_id: str, *, file_path: str, status: str | None = None) -> QtBook:
+    def mark_owned(self, book_id: str, *, file_path: str, download_state: str | None = None) -> QtBook:
         """登记持有：holding=owned + file_path 回填（数据根相对路径）。
 
-        status: 可选，设置新的 status 值（如 "downloaded"）。
-                None 表示不改变 status（向后兼容）。
+        download_state: 可选，设置下载生命周期（如 "downloaded"，QED-076 拆列后由本参数驱动，
+                不再写选用态 status）；None 表示不改变 download_state（向后兼容）。
 
         下载成功（机器验收通过落盘）与人工导入共用此唯一写入口；LLM 判断不参与任何
         字段取值（download-pipeline.md 事实落点表）。幂等：同路径重复登记
@@ -858,12 +1047,13 @@ class KnowledgeRepository:
             row = session.get(QtBook, book_id)
             if row is None:
                 raise KeyError(f"书籍不存在：{book_id}")
-            if row.holding == "owned" and row.file_path == file_path and (status is None or row.status == status):
+            if (row.holding == "owned" and row.file_path == file_path
+                    and (download_state is None or row.download_state == download_state)):
                 return row
             row.holding = "owned"
             row.file_path = file_path
-            if status is not None:
-                row.status = status
+            if download_state is not None:
+                row.download_state = download_state
             row.updated_at = utc_now()
             session.commit()
             return row
@@ -915,29 +1105,64 @@ class KnowledgeRepository:
                 .limit(1)
             )
 
+    def find_owned_by_titles(
+        self, titles: Iterable[str], *, exclude_book_ids: Iterable[str] = ()
+    ) -> list[QtBook]:
+        """查重双报的标题查询面（QED-068 C 步 / 068-4）：owned 且已填内容身份、标题命中的行。
+
+        比对在 Python 侧 `casefold` 完成（不采用 MySQL `LOWER` 的折叠口径）；内容身份未填的
+        行（已登记未下载）不算冲突对象。按 created_at, book_id 定序保证多次调用同结果，
+        与 `first_course_for_book` 全扫同法（书库规模百量级）。
+        """
+        wanted = {str(item).strip().casefold() for item in titles if str(item).strip()}
+        if not wanted:
+            return []
+        excluded = {str(item) for item in exclude_book_ids if str(item)}
+        with self._session_factory() as session:
+            rows = session.scalars(
+                select(QtBook)
+                .where(QtBook.holding == "owned", QtBook.sha256.is_not(None), QtBook.sha256 != "")
+                .order_by(QtBook.created_at, QtBook.book_id)
+            )
+            hits = []
+            for row in rows:
+                if row.book_id in excluded:
+                    continue
+                keys = {
+                    (row.title or "").strip().casefold(),
+                    (row.original_title or "").strip().casefold(),
+                }
+                if keys & wanted:
+                    hits.append(row)
+            return hits
+
     def start_download(self, book_id: str) -> QtBook:
-        """decided → downloading（开始下载）。"""
-        return self._transition_book(book_id, BookStatus.DOWNLOADING)
+        """download_state none/failed → downloading（开始下载或失败重试；QED-076 拆列）。"""
+        return self._transition_download(book_id, BookDownloadState.DOWNLOADING)
 
     def fail_download(self, book_id: str) -> QtBook:
-        """downloading → failed（下载失败）。"""
-        return self._transition_book(book_id, BookStatus.FAILED)
+        """download_state downloading → failed（下载失败；QED-076 拆列）。"""
+        return self._transition_download(book_id, BookDownloadState.FAILED)
 
     def verify_book(self, book_id: str) -> QtBook:
-        """downloaded → verified（验收通过）。"""
-        return self._transition_book(book_id, BookStatus.VERIFIED)
+        """download_state downloaded → verified（验收通过；QED-076 拆列）。"""
+        return self._transition_download(book_id, BookDownloadState.VERIFIED)
 
     def cancel_download(self, book_id: str) -> QtBook:
-        """downloading → decided（取消下载，复位；QED-060）。仅 downloading 态可 cancel。"""
+        """download_state downloading → none（取消下载，复位下载态；选用态 status 保持 decided）。
+
+        QED-060 引入、QED-076 拆列后改为复位 download_state（不再回写 status）。
+        仅 download_state=downloading 可 cancel。
+        """
         with self._session_factory() as session:
             row = session.get(QtBook, book_id)
             if row is None:
                 raise KeyError(f"书籍不存在：{book_id}")
-            if row.status != BookStatus.DOWNLOADING.value:
+            if row.download_state != BookDownloadState.DOWNLOADING.value:
                 raise InvalidTransition(
-                    f"仅 downloading 可取消，当前 {row.status}（QED-060）"
+                    f"仅 downloading 可取消，当前 download_state={row.download_state}（QED-060）"
                 )
-            row.status = BookStatus.DECIDED.value
+            row.download_state = BookDownloadState.NONE.value
             row.updated_at = utc_now()
             session.commit()
             return row
@@ -960,7 +1185,8 @@ class KnowledgeRepository:
         """课程闭环派生查询（只读，不写任何表）：该课程 refs 聚合书集中 decided 全 owned。
 
         parallel/candidate/retired 书不参与判定（download-pipeline.md 阶段5）；
-        exploration_stage 不动。
+        exploration_stage 不动。QED-076 拆列后 `status == decided` 天然涵盖下载中/已下载/
+        已验收的书（下载态另立 download_state），判定更贴合「该课程选用书集是否全到手」原意。
         """
         with self._session_factory() as session:
             rows = list(session.scalars(

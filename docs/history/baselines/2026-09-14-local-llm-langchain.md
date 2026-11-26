@@ -1,14 +1,14 @@
 # 本地 LLM 模型对接与 LangChain 编排（local-llm-langchain）
 
-状态：In Progress（用户于 2026-09-26 批准领域探索隔离试点；**067-1 已完成真实网关冒烟并出结论**（见「067-1 网关端到端冒烟结论」），067-2~4 mock 全链实现中，067-5 真实 MCP 未开始）
+状态：Historical（2026-11-01 用户裁决收尾：新链路已确认并开发完成，本任务按「被 QED-073 取代」关闭；067-1~4 已交付、067-5 由 QED-073 W-10/W-14 真实抓取件顶替；Q73-m 冲突以 QED-073 为准 ⇒ LangChain 退役动作归 QED-073 W-12；结果见[完成台账](../../trackers/completed.md)）
 任务类型：Plan
-最后更新：2026-09-26
+最后更新：2026-11-01
 需求方：用户（学习优化本地小模型；2026-09-21 补充裁决：LangChain 编排 + 声明式 pipeline/skill/MCP 配置）
 目标项目：QED-Tracker
 评审方：用户
-关联设计：[服务管理中心设计](../design/service-management.md)（模型模式与密钥分置）、[论文发现设计](../design/paper-discovery.md)（LLM 顾问边界）、[探索管线设计](../design/exploration-pipeline.md)（prompt 模板与两轮审阅）
+关联设计：[服务管理中心设计](../../design/service-management.md)（模型模式与密钥分置）、[论文发现设计](../../design/paper-discovery.md)（LLM 顾问边界）、[探索管线设计](../../design/exploration-pipeline.md)（prompt 模板与两轮审阅）
 关联 Tracker：QED-067
-归档判定：待关闭时按 [ADR 0009](../history/adr/0009-closed-plan-archival.md) 做 Retain/Delete 两态判定
+归档判定：待关闭时按 [ADR 0009](../adr/0009-closed-plan-archival.md) 做 Retain/Delete 两态判定
 
 ## 目标与成功标准
 
@@ -23,14 +23,14 @@ v1.0 主线：QED-Tracker 以 **8900 网关（`qed-engine` 模式）** 接入 QE
 2. 至少一条示例链路（领域探索 agentic 链路，见「设计」）以 LangChain + 声明式配置跑通，
    默认测试全 mock（假模型 + fixture 检索结果）且门禁全绿。
 3. pipeline / skill / MCP 三类配置的 schema、加载校验与注册语义成文（本计划即承载体），
-   并同步进 `design/`（评审通过后按 [ADR 0003](../history/adr/0003-pending-design-location.md) 晋升）。
+   并同步进 `design/`（评审通过后按 [ADR 0003](../adr/0003-pending-design-location.md) 晋升）。
 4. 模型文件、生命周期、网关归 QED-Engine；本仓只做接入与编排；「模型不直接下载、
    不写资源事实」强制约束不破。
 
 ## 交付口径与外部依赖裁决（2026-09-24，链条评审轮）
 
 - **v1.0 口径**：本计划 067-1~5 **全量交付**（含 067-5 真实冒烟 + A/B 对照评审）是 v1.0
-  三主线口径中主线①的交付定义；批次归属见 [v1.0 任务链条梳理](2026-09-24-v1-task-chain.md)。
+  三主线口径中主线①的交付定义；批次归属见 [v1.0 任务链条梳理](../../plans/2026-09-24-v1-task-chain.md)。
 - **REQ 时机**：067-1 冒烟若确认 8900 网关不支持 `task/step` 透传，须**在 A 批次内立即**
   向根仓库提 REQ（给根侧留排期窗口），不留到 067-5。
 - **降级边界**：REQ 届期未回填时，067-5 真实链留痕可降级为仅 `prompt_template` 口径——
@@ -62,7 +62,7 @@ v1.0 主线：QED-Tracker 以 **8900 网关（`qed-engine` 模式）** 接入 QE
 - QED-Engine 本地 qwen3.5 9B 服务与 8900 网关可用（根仓库侧）。
 - 根 `.env` 模式与模型名确认。
 - 网关 `POST /api/v1/llm/text` 如需按编排步骤落 `qed_llm_calls.task/step` 扩展列，
-  涉及根仓库契约增量 → 按[跨项目协作规范](../standards/cross-project-collaboration.md)
+  涉及根仓库契约增量 → 按[跨项目协作规范](../../standards/cross-project-collaboration.md)
   先提 REQ（工作项 1 内确认现有载荷字段后再定）。
 
 ## 设计：LangChain 编排层（本阶段方案，待评审）
@@ -84,7 +84,7 @@ llm_client.LlmClient（**不改**：direct/gateway 路由、密钥边界、预�
   薄适配，`_generate()` 内部调 `LlmClient.complete()`；因此 8900 网关/dashscope 直连、
   gateway 模式由网关统一写表的既有语义原样保留。
 - **模型不落地事实**：编排链输出仍是**可审阅报告**（与探索管线同构的 report 结构），
-  落库与状态推进继续走 apply-results / 两轮审阅（见[探索管线设计](../design/exploration-pipeline.md)）；
+  落库与状态推进继续走 apply-results / 两轮审阅（见[探索管线设计](../../design/exploration-pipeline.md)）；
   工具步只读取证，下载与登记只能由确定性服务执行（AGENTS.md 强制约束）。
 - 回滚不变量：编排层是新增旁路，旧链路逐字保留（见「回滚」）。
 
@@ -118,7 +118,7 @@ llm_client.LlmClient（**不改**：direct/gateway 路由、密钥边界、预�
    即评审这三者的组合，模型判断留痕仍只落 `qt_sources`/`qed_llm_calls`。
 3. **MCP 配置**——外部工具服务器与**每链只读工具白名单**（`.env` 声明 MCP server，
    pipeline YAML 的 `tools` 字段收敛调用面）；默认空即纯 LLM 链。TLS/网络约束沿
-   [测试门禁](../standards/testing.md)：默认测试不访问公网，工具层以 fixture mock，
+   [测试门禁](../../standards/testing.md)：默认测试不访问公网，工具层以 fixture mock，
    真实连通性由人工冒烟。
 
 ### 示例链路：领域探索（第一个 agentic pipeline）
@@ -331,15 +331,15 @@ conda run -n qed_env python scripts/qed067_gateway_smoke.py --rounds both      #
    `EvidenceBundleV1` fixture 验证 8196 预算、coverage、引用、既有报告契约与两轮审阅兼容。
 5. **067-5 真实 MCP 只读工具接入 + 人工冒烟**：Wikipedia/university 检索工具经 MCP 或
    仓内 provider 接入（双层只读白名单、受限网络面）；在用户明确授权真实联网后，按
-   [操作指南](../guides/operations.md)登记人工冒烟，并以冻结 bundle 与 domain@v4/courses@v8
+   [操作指南](../../guides/operations.md)登记人工冒烟，并以冻结 bundle 与 domain@v4/courses@v8
    产物做 A/B 对照报告供评审。
 
 ## 验证与验收
 
 - 默认测试不访问公网/本地模型；用假顾问或 `httpx.MockTransport` + fake chat model +
-  工具 fixture（见[测试门禁](../standards/testing.md)）。
-- 真实冒烟记录（时间/模型/结果）按[操作指南](../guides/operations.md)要求登记。
-- 全量门禁按[开发指南](../guides/development.md)执行；文档同步 code-map 新模块登记。
+  工具 fixture（见[测试门禁](../../standards/testing.md)）。
+- 真实冒烟记录（时间/模型/结果）按[操作指南](../../guides/operations.md)要求登记。
+- 全量门禁按[开发指南](../../guides/development.md)执行；文档同步 code-map 新模块登记。
 
 ## 回滚
 
@@ -348,6 +348,12 @@ LangChain 为新增旁路（orchestration 模块 + 配置），保留原 `llm_cl
 
 ## 关闭与归档
 
-关闭时按 [ADR 0009](../history/adr/0009-closed-plan-archival.md) 做 Retain/Delete 两态判定；
-设计确定后按 [ADR 0003](../history/adr/0003-pending-design-location.md) 晋升
+关闭时按 [ADR 0009](../adr/0009-closed-plan-archival.md) 做 Retain/Delete 两态判定；
+设计确定后按 [ADR 0003](../adr/0003-pending-design-location.md) 晋升
 `design/`（建议落点名 `orchestration-langchain.md`，先查 `design/index.md` 职责登记处）。
+
+- **关闭执行（2026-11-01）**：用户裁决「QED-067 已经确认好了新的链路并且开发完成，可以收尾」，并裁定
+  QED-067 与 QED-073 Q73-m 的冲突以 QED-073 为准。067-1 网关冒烟结论、067-2 LangChain 适配层、
+  067-3 声明式配置加载器、067-4 mock 全链均已落码并由 `tests/test_orchestration.py` 覆盖；
+  067-5 真实只读工具由 QED-073 W-10/W-14 的真实抓取件顶替，不再单独立项。orchestration 保留为隔离试点，
+  LangChain 依赖与两处 `ChatPromptTemplate`/`StrOutputParser` 的退役由 QED-073 W-12 执行。归档判定 Retain。

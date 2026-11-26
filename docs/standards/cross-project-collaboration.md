@@ -75,9 +75,9 @@ todo 与计划直接派发写码。
 ## 执行与门禁
 
 - 涉及共享表（`qed_*`）写权限、端口或根 `.env` 变量的改动，先核对根仓库
-  `docs/design/` 契约文档与[数据库共享表设计](../architecture/database-shared-tables.md)写权限表
-  （文档归属与维护方为本仓库，根仓库经 `database-design.md` 登记同步，
-  见 [ADR 0005](../history/adr/0005-shared-tables-doc-location.md) 与 [ADR 0007](../history/adr/0007-database-docs-split-by-table-family.md)），
+  `docs/design/` 契约文档、根仓 `QED-Engine/docs/architecture/database-design.md` 读写矩阵与本仓
+  [数据库设计](../architecture/database-design.md) 六章交互契约（`qed_*` 形状正本归根仓、本仓受托
+  建表并镜像，`qt_*` 正本归本仓；见 [ADR 0012](../adr/0012-database-design-doc-consolidation.md)），
   不得单方面变更跨项目契约；
   契约变化由需求方发起并经用户裁决。
 - 请求被拒或改期时，本仓库 todo 条目标注原因并保持与根仓库登记一致。

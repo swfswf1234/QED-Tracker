@@ -322,7 +322,7 @@ def test_mainline_list_shows_books(tmp_path, repo, capsys) -> None:
     out = capsys.readouterr().out
     assert f"kt-{ABBR}-1" in out
     assert "教程1：数学分析原理" in out
-    assert "[decided/missing]" in out  # 书行 decided、未取书 holding=missing
+    assert "[decided/none/missing]" in out  # 书行 status=decided、download_state=none、holding=missing
 
 
 def test_mainline_list_json(tmp_path, repo, capsys) -> None:
