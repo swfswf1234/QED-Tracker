@@ -1448,6 +1448,10 @@ def _configure_serve_logging(log_dir: Path) -> None:
 
 def _serve(args, settings: Settings) -> int:
     from qed_tracker.api.main import create_app
+    from qed_tracker.providers.definition_retrieval import DefinitionRetrievalClient
+
+    def definition_retrieval_factory() -> DefinitionRetrievalClient:
+        return DefinitionRetrievalClient(gateway_url=settings.llm_gateway_url)
 
     _configure_serve_logging(Path(__file__).resolve().parents[2] / "logs")
     try:
@@ -1461,7 +1465,13 @@ def _serve(args, settings: Settings) -> int:
             dispose(engine)
     except Exception as exc:  # 数据库不可用时服务仍可启动（健康/浏览可用，任务明确报错）
         print(f"WARN 数据库 schema 自愈跳过：{exc}", file=sys.stderr)
-    uvicorn.run(create_app(settings), host=args.host, port=args.port or settings.port, log_level="info", log_config=None)
+    uvicorn.run(
+        create_app(settings, definition_retrieval_factory=definition_retrieval_factory),
+        host=args.host,
+        port=args.port or settings.port,
+        log_level="info",
+        log_config=None,
+    )
     return 0
 
 

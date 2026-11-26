@@ -3,12 +3,12 @@
 状态：Proposed（参数口径已由用户逐条裁决，本文待用户通读确认；**代码改动一律待「开始执行」指令**）
 实现状态：In Progress
 任务类型：Plan（本任务「标准与确认」的唯一入口文档）
-最后更新：2026-11-01
+最后更新：2026-11-18
 需求方：用户（2026-09-28 裁决：探索链三 prompt 链改由本地 9B 承载；2026-10-27 裁决：以「稳定输出超过基线」为验收定位，基线由本文定义）
 评审方：用户
 关联 ADR：[ADR 0001](../adr/0001-tracker-service-architecture.md)（服务与后台任务架构）、[ADR 0011](../adr/0011-artifact-placement-hygiene.md)（探针与过程产物落位）
 关联设计：[探索管线设计](../design/exploration-pipeline.md)（三模板契约的长期事实源）、[数据库设计](../architecture/database-design.md)（`explore_pending` 载荷与状态机写主体）
-关联 Tracker：QED-073（本计划）、[QED-067 计划（已归档）](../history/baselines/2026-09-14-local-llm-langchain.md)（LCEL 证据链试点，本文不覆盖；2026-11-01 关闭，其 Q73-m 冲突以本文为准）、[QED-072 归档](../history/baselines/2026-09-28-bailian-retire-local-only.md)（本地单通路与预算口径；2026-11-01 关闭）、[QED-074 归档](../history/baselines/2026-09-29-llm-dual-link-prompt-ledger.md)（双链路口径与 prompt 台账；2026-11-01 关闭）
+关联 Tracker：QED-086（本计划；QED-073 与长期 QED-043 于 2026-11-18 并入）、[QED-067 计划（已归档）](../history/baselines/2026-09-14-local-llm-langchain.md)（LCEL 证据链试点，本文不覆盖；2026-11-01 关闭，其 Q73-m 冲突以本文为准）、[QED-072 归档](../history/baselines/2026-09-28-bailian-retire-local-only.md)（本地单通路与预算口径；2026-11-01 关闭）、[QED-074 归档](../history/baselines/2026-09-29-llm-dual-link-prompt-ledger.md)（双链路口径与 prompt 台账；2026-11-01 关闭）
 归档判定：待关闭时按 [ADR 0009](../history/adr/0009-closed-plan-archival.md) 做 Retain/Delete 两态判定
 
 **分工（避免两个「唯一」）**：本文 = 评估基线标准 + 参数裁决 + 确认入口；
@@ -18,7 +18,7 @@
 ## 目标与成功标准
 
 目标：使 domain→courses→tutorials 三条探索链在本地 `qwen/qwen3.5-9b`（经 8900 网关）上
-**稳定产出达到基线的可审阅报告**，并给出可机器复算的基线定义。成功标准条目登记在 todo 的 QED-073 唯一任务行，本文不复制。
+**稳定产出达到基线的可审阅报告**，并给出可机器复算的基线定义。成功标准条目登记在 todo 的 QED-086 任务行（2026-11-18 前为 QED-073 行），本文不复制。
 
 定位声明：本阶段是**定基线**，不是逼近上限。参考用例（`docs/knowledge/*.json`，人工确认）的水位只作 L2 高分档锚点，
 不作过关条件。
@@ -651,7 +651,7 @@ LangChain 在本仓的实际用量只有 42 行（一个 35 行 `BaseChatModel` 
 1. 本文 §三 的 L0~L3 可被机器复算：每段的判定结果都能由 `qed_llm_calls` 留痕 + 报告 JSON 重放得出，不依赖记忆或口头评估。
 2. 每一次真实调用都有留痕；无留痕的步骤视为未发生，验收直接判失败。
 3. W-5/W-6 落码后默认测试全绿且不触网；新增行为各配守护用例（合法名放行、近失发 warning、训练来源缺失发 warning、修复 prompt 含失败原因）。
-4. 文档守护 `tests/test_documentation.py` 绿；本文被 todo 的 QED-073 唯一任务行引用。
+4. 文档守护 `tests/test_documentation.py` 绿；本文被 todo 的 QED-086 任务行引用。
 5. 真实数据根零读写。
 
 ## 回滚
@@ -697,6 +697,63 @@ LangChain 在本仓的实际用量只有 42 行（一个 35 行 `BaseChatModel` 
   `domain@v9`/`courses@v9` 为未提交草稿就地修订，`tutorials@v2`（已发布）按文案变更规则升 `v3`，
   输出契约不变；守护测试 `test_three_steps_share_cataloger_role` 与注册表清单同步。
 - 产物归置：`tmp/domain-prompt-opt/{scripts,results,history,evidence-cache}`，tmp 根散件已清理。
+
+## 任务承载变更（2026-11-18 用户裁决）
+
+QED-073 todo 行与长期 QED-043 行合并为新任务 **QED-086**（本期计划「探索链 prompt 与链路优化」，
+待与 8900 网关联调优化）；两行冻结文本不改写，关闭结果入[完成台账](../trackers/completed.md)。
+本计划继续作 QED-086 的承载体（标准与确认的唯一入口），L0~L3 基线与既有参数裁决不变。
+同批 QED-072-A 解散（A-5 根侧 REQ、A-6 双跑 API 半程转 QED-086，见[LLM 链路收尾遗留](2026-11-01-llm-chain-residuals.md)）；
+QED-084-A 解散，提示面 Q84-l（覆盖判据供料）/Q84-o（跨套复用硬门）转 QED-086，
+渠道面 W-3/W-9/Q84-i 转 QED-085（见[下载链路评估](2026-09-14-download-channel-evaluation.md)）。
+
+## 8900 联调优化清单（2026-11-18 梳理，待逐项裁决后联调）
+
+新模型（本地 `qwen/qwen3.5-9b`，经 8900 网关）已梳理完毕；需要优化的 prompt 与链路件先列于此，
+后续与 8900 一起联调优化。各项口径以本计划既有裁决与待裁项为准，未获裁决的项不实施；
+实测与验收仍按「无留痕＝未发生」与 L0~L3 基线执行。
+
+### 段1 `domain@v9` 遗留
+
+| # | 项 | 现状与方向 |
+| --- | --- | --- |
+| P-1 | `description` 罗列子领域 + 意义句 | v9 要求一段定义句讲通本质并给体系位置；实跑仍有个别方向回退成子领域清单或空话，需 prompt 收敛并复验（与 W-22 文风问题同源） |
+| P-2 | `entry` 默认留空的执行 | v9 裁 entry 默认留空；数学仍保留「高中基础」一句，联调时复核是否按裁留空 |
+| P-3 | 方向名拼接与一名一指 | 个别方向名拼接两个领域或带课程后缀（v9 已有「正式方向名、不拼接」条款），属采样波动，联调复验稳定性，不为单次输出加码 |
+
+### 段2 `courses@v9` 遗留
+
+| # | 项 | 现状与方向 |
+| --- | --- | --- |
+| P-4 | `summary` 连贯叙述收敛 | W-22 的 few-shot 已撤回（用户裁定示例只是掩盖问题）；需重新收敛 prompt，使 summary 一段话讲通本质并给体系位置，禁目录腔与要点拼接 |
+| P-5 | 必选课采样波动 | 数学仍缺偏微分方程／泛函分析（用户已接受现状、留人工审核补齐）；联调验证覆盖稳定性，不默认改 prompt |
+| P-6 | 默认 scope 边界补测 | Q73-i：生产两段式路径段2 无 `scope_hint` 入参，默认边界（19 字）下表现无数据，随 W-7 补测；「可传真实 scope」为独立改造项 |
+| P-7 | 依据补全通道 | W-17 待裁：对 `university_basis` 为空的课按课名补检索并追加依据（只增不改、逐条可溯源） |
+
+### 段3 `tutorials` 遗留（承 QED-084-A）
+
+| # | 项 | 现状与方向 |
+| --- | --- | --- |
+| P-8 | 跨套复用硬门 | Q84-o 待裁：`nominations@v4` 真机产出子集重复套（第 3 套 ⊂ 第 2 套）；本仓倾向升 `tutorials@v6` 加「同一批内一套的教材集合不得完全包含于另一套」硬门，保留中译本/原版分属两套的正当复用 |
+| P-9 | 覆盖判据供料 | Q84-l 待裁：「合起来覆盖课程全部知识点」当前无知识点清单供料（段2 只输出 `summary`），覆盖判定未实现；若做，须先定段2 供料形态 |
+
+### 链路件
+
+| # | 项 | 现状与方向 |
+| --- | --- | --- |
+| P-10 | W-6 校验器近失通道 + 训练来源守护 + 修复 prompt 补失败原因 | 待「开始执行」；Q73-g 口径＝发 warning + 审阅端判负（硬拒等于改模板契约，未获授权） |
+| P-11 | W-7 L3 采样验收 | ≥2 领域 × 每领域 ≥2 门课 × 3 次、两种入口各一轮；阻塞于 W-6；无用例领域的 L1 替代口径随 Q73-h 先跑一个验证 |
+| P-12 | W-12 langchain-core 退役 | Q73-m 已裁「彻底弃用」：删 `lcel.py` + 两处 `ChatPromptTemplate`/`StrOutputParser` + 依赖声明；只摘声明，不 `pip uninstall`（QED_env 多项目共用） |
+| P-13 | W-16 summary 评估步 | 暂缓（等人工审核完成后再说）；联调时是否启动由用户裁 |
+| P-14 | Q73-b `max_tokens` 分流 | 探索链 `≥16384` 硬下限是否按传输模式分流，待 W-7 实测输出长度后再定，先不动码 |
+
+### 8900 联调前置（跨项目／账户侧）
+
+| # | 项 | 现状与方向 |
+| --- | --- | --- |
+| P-15 | W-4 基线标准（L0~L3）用户通读确认 | 联调验收的过关判据以本文 §三 为准，确认前采样结论只作参考 |
+| P-16 | A-5 根侧 REQ R1~R4 | 文本已出待用户执行：`task/step` 归因、`context_tokens` 可见、`qed_llm_calls` MEDIUMTEXT 迁移（BUG-008）、`trace_written=false`；R3/R4 落地前超长输入留痕静默丢失，联调取证须防「无留痕＝未发生」被破坏 |
+| P-17 | A-6 双链路对照 API 半程 | 阻塞于账号免费额度耗尽（HTTP 403）；恢复后先复跑 A-8 凭证探针，再跑 `scripts/qed072a_dual_chain.py --chains both --allow-api`；判定一致性按档位簇比较 |
 
 ## 关闭与归档
 

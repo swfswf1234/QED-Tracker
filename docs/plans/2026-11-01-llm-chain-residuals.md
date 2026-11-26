@@ -1,12 +1,12 @@
 # LLM 链路收尾遗留（llm-chain-residuals）
 
-状态：Accepted（2026-11-01 随 QED-072 / QED-074 收尾承接立项；2026-11-01 用户裁决：A-7 全量改名、A-4 迁入 `guides/`、A-8 先跑小调用）
+状态：Accepted（2026-11-01 随 QED-072 / QED-074 收尾承接立项；2026-11-01 用户裁决：A-7 全量改名、A-4 迁入 `guides/`、A-8 先跑小调用；2026-11-18 用户裁决 QED-072-A 解散，A-5/A-6 转 QED-086）
 任务类型：Plan
-最后更新：2026-11-01
+最后更新：2026-11-18
 需求方：用户（2026-11-01 裁决：QED-072 与 QED-074 开始收尾，基本口径已定，遗留项另行承接）
 目标项目：QED-Tracker（A-5 跨项目：根仓库 REQ 由用户执行）
 评审方：用户
-关联 Tracker：QED-072-A（本计划）；来源 [QED-072 归档](../history/baselines/2026-09-28-bailian-retire-local-only.md)、
+关联 Tracker：QED-072-A（2026-11-18 解散，A-5/A-6 由 QED-086 承接，本计划继续作承载体）；来源 [QED-072 归档](../history/baselines/2026-09-28-bailian-retire-local-only.md)、
 [QED-074 归档](../history/baselines/2026-09-29-llm-dual-link-prompt-ledger.md)
 关联设计：[论文发现设计](../design/paper-discovery.md)（模型链路边界）、[服务管理设计](../design/service-management.md)（双模式与默认口径）、
 [主线路径设计](../design/main-line-curriculum.md)（教材预填顾问）、[探索管线设计](../design/exploration-pipeline.md)（`max_tokens` 硬下限）
@@ -16,8 +16,8 @@
 ## 目标与成功标准
 
 承接 QED-072 / QED-074 关闭时未完成的收尾项：本地链路的**契约实测、窗口真值、预算表、
-能力指南、根侧请求、双链路对比**六件，以及两件待用户口径的命名与凭证事项。成功标准登记在
-todo 的 QED-072-A 唯一任务行，本文不复制。
+能力指南、根侧请求、双链路对比**六件，以及两件待用户口径的命名与凭证事项。成功标准原登记在
+todo 的 QED-072-A 任务行；2026-11-18 解散后，未竟两项（A-5/A-6）随 QED-086 任务行与本计划工作项表承接。
 
 ## 范围与非目标
 
@@ -288,6 +288,19 @@ All checks passed（含 `--fix` 修正三处 import 排序）；全量 `pytest t
 - A-1~A-4/A-6 只增文档、探针与指南，回滚＝删新增文件与本文改动，生产链零影响。
 - A-3 若调整代码默认预算，按单提交回退。
 - A-7 为纯改名，按提交逆序回退；A-8 无代码改动。
+
+## 任务解散与遗留承接（2026-11-18 用户裁决）
+
+用户裁决解散 QED-072-A（todo 普通任务轮行移除，关闭结果入[完成台账](../trackers/completed.md)）：
+A-1~A-4、A-7、A-8 已交付项留本计划作证据；未竟两项遗留由 **QED-086**（探索链 prompt 与链路优化）承接：
+
+| 遗留 | 内容 | 承接位置 |
+| --- | --- | --- |
+| A-5 | 根侧 REQ R1~R4（`task/step` 归因、`context_tokens` 可见、MEDIUMTEXT 迁移＝BUG-008、`trace_written=false`），文本已出待用户执行 | QED-086「8900 联调优化清单」前置项 P-16；REQ 正文以本计划 A-5 节为准 |
+| A-6 | 双链路同 payload 双跑 API 半程（阻塞于 P-3 账号免费额度耗尽 403） | 同上 P-17；恢复后先复跑 A-8 探针，再跑 `scripts/qed072a_dual_chain.py --chains both --allow-api` |
+
+本计划不归档：A-5 REQ 文本、A-2 窗口真值与 A-3 预算表仍是 QED-086 联调与 [guides/local-llm.md](../guides/local-llm.md)
+的事实源。遗留全部交付后再按 ADR 0009 做 Retain/Delete 判定（预期 Retain）。
 
 ## 关闭与归档
 

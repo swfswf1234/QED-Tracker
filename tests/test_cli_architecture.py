@@ -102,16 +102,32 @@ def test_axiom_page_range_requires_parse(tmp_path, capsys):
 
 def test_serve_runs_uvicorn_with_created_app(monkeypatch, tmp_path):
     captured = {}
+    retrieval_clients = []
+
+    class FakeRetrievalClient:
+        def __init__(self, *, gateway_url):
+            retrieval_clients.append(gateway_url)
+
+    def create_app(settings, **kwargs):
+        captured.update({"settings": settings, "create_kwargs": kwargs})
+        return fake_app
+
     monkeypatch.setattr("qed_tracker.cli._load_root_env", lambda start: None)
     monkeypatch.setattr("qed_tracker.cli.ensure_schema", lambda engine: None)
     monkeypatch.setattr("qed_tracker.cli._configure_serve_logging", lambda log_dir: None)
+    monkeypatch.setattr("qed_tracker.providers.definition_retrieval.DefinitionRetrievalClient", FakeRetrievalClient)
     fake_app = object()
-    monkeypatch.setattr("qed_tracker.api.main.create_app", lambda settings, **kwargs: fake_app)
+    monkeypatch.setattr("qed_tracker.api.main.create_app", create_app)
     monkeypatch.setattr("qed_tracker.cli.uvicorn.run", lambda app, **kwargs: captured.update({"app": app} | kwargs))
     assert main(["--data-root", str(tmp_path), "serve", "--port", "8901"]) == 0
     assert captured["app"] is fake_app
     assert captured["host"] == "127.0.0.1"
     assert captured["port"] == 8901
+    factory = captured["create_kwargs"]["definition_retrieval_factory"]
+    assert callable(factory)
+    assert retrieval_clients == []
+    factory()
+    assert retrieval_clients == [captured["settings"].llm_gateway_url]
 
 
 def test_serve_continues_when_database_migration_fails(monkeypatch, tmp_path, capsys):

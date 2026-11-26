@@ -16,7 +16,7 @@ description: Use when adding or changing columns on QED private MySQL tables (qt
 ## 步骤
 
 1. **读红线正文**：目标仓库的私有表设计文档（QED-Tracker 为
-   `docs/architecture/database-private-tables.md`「论文书本化列契约」节）与先例脚本
+   `docs/architecture/database-design.md` §7.2「私有表加列/改列红线顺序」，列契约见 §5.2 qt_books 节）与先例脚本
    `scripts/qed068_alter_book_kind.py` 头部 docstring（四步顺序已固化其中）。
    节名不确定时 `rg "DROP\+CREATE|红线" docs/` 定位，不凭路径名臆断。
 2. **只读勘查**：经 `information_schema.COLUMNS` 比对模型列集与盘上列集，要求**双向零差**
@@ -51,7 +51,7 @@ description: Use when adding or changing columns on QED private MySQL tables (qt
    数据回填口径）④脚本保留与否及「若改回增量加列则再走一次」的口径。
    **改判须重新落笔**，标注改判日期与出处，不沿用旧红线表述。裁决归用户，本技能不代行。
 8. **验证与登记**：逐条证据（列数 N → N+K、行数、索引名、备份路径、冒烟结果、门禁输出）
-   写入承载壳 `## 过程与证据` 节，不写回 todo 行（ADR 0023）。
+   写入承载壳的过程记录节（带日期戳），不写回 todo 行（todo「规则」节「成功标准冻结」）。
 
 ## 门禁
 

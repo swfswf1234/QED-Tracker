@@ -31,6 +31,7 @@ class FakePipeline:
             {"step": "courses", "template_id": "domain-explore/courses@v8", "duration_ms": 6},
         ]
         self.last_call: dict = {}
+        self.retrieval = {"status": "disabled", "sources": [], "reasons": [], "injected_chars": 0}
         FakePipeline.last_instance = self
 
     def explore(self, domain_name, *, scope_hint="", mode="direct", ref_text="", ref_doc_path="",
@@ -53,6 +54,9 @@ class FakePipeline:
             "courses": [],
             "path": {"notes": "", "edges": [], "graph_td": "graph TD\n"},
         }
+
+    def metadata(self):
+        return {"retrieval": self.retrieval}
 
     def close(self):
         self.closed = True
@@ -89,6 +93,33 @@ def test_dry_run_returns_report_step_calls_and_closes(client) -> None:
         "confirm_name_override": "",
     }
     assert getattr(instance, "closed", False)
+    assert body["retrieval"]["status"] == "disabled"
+    assert instance.kwargs["retrieval_client_factory"] is None
+
+
+def test_dry_run_injects_retrieval_factory_and_returns_receipt(tmp_path, monkeypatch) -> None:
+    def factory():
+        return object()
+
+    receipt = {
+        "status": "ok", "term": "图灵机", "sources": [{"source_id": "wikipedia-zh"}],
+        "reasons": [], "elapsed_ms": 12, "cache_hit": False, "injected_chars": 200,
+    }
+
+    class RetrievalPipeline(FakePipeline):
+        def metadata(self):
+            return {"retrieval": receipt}
+
+    monkeypatch.setattr(api_main, "llm_api_key", lambda: "k")
+    monkeypatch.setattr(api_main, "DomainPipeline", RetrievalPipeline)
+    settings = replace(load_settings(data_root=tmp_path), db_password="")
+    app = api_main.create_app(settings, definition_retrieval_factory=factory)
+    with TestClient(app) as test_client:
+        response = test_client.post("/api/v1/prompt-explores/dry-run", json={"domain_name": "图灵机"})
+
+    assert response.status_code == 200
+    assert response.json()["retrieval"] == receipt
+    assert RetrievalPipeline.last_instance.kwargs["retrieval_client_factory"] is factory
 
 
 def test_dry_run_returns_confirmation_marker_when_name_needs_review(tmp_path, monkeypatch) -> None:
@@ -98,6 +129,9 @@ def test_dry_run_returns_confirmation_marker_when_name_needs_review(tmp_path, mo
             raise NameConfirmationRequired(
                 {"valid": False, "reason": "疑似拼写错误", "suggested_name": "高等数学"}
             )
+
+        def metadata(self):
+            return {"retrieval": {"status": "ok", "term": self.last_call["domain_name"], "sources": [], "reasons": []}}
 
     monkeypatch.setattr(api_main, "llm_api_key", lambda: "k")
     monkeypatch.setattr(api_main, "DomainPipeline", ConfirmPipeline)
@@ -110,6 +144,8 @@ def test_dry_run_returns_confirmation_marker_when_name_needs_review(tmp_path, mo
     assert body["dry_run"] is True
     assert body["confirmation_required"] is True
     assert body["name_check"]["suggested_name"] == "高等数学"
+    assert body["retrieval"]["status"] == "ok"
+    assert body["retrieval"]["term"] == "高凳数学"
     assert "report" not in body
 
 

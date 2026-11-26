@@ -63,6 +63,7 @@ REQUIRED_CURRENT_DOCS = {
     Path("docs/plans/2026-09-28-exploration-pipeline-local.md"),
     Path("docs/plans/2026-10-18-qed079-query-source-exploration.md"),
     Path("docs/plans/2026-11-01-llm-chain-residuals.md"),
+    Path("docs/plans/2026-11-25-qed087-shared-definition-retrieval.md"),
     Path("docs/trackers/index.md"),
     Path("docs/trackers/todo.md"),
     Path("docs/trackers/completed.md"),

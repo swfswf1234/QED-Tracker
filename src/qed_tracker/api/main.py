@@ -185,6 +185,7 @@ def create_app(
     extra_handlers: dict[str, Any] | None = None,
     knowledge_repository: KnowledgeRepository | None = None,
     book_service_factory=None,
+    definition_retrieval_factory=None,
 ) -> FastAPI:
     app = Application(
         settings,
@@ -285,7 +286,10 @@ def create_app(
         if domain is None:
             raise ValueError(f"领域不存在：{domain_id}")
         progress(10, "初始化管线")
-        pipeline = DomainPipeline(**_advisor_kwargs())
+        pipeline = DomainPipeline(**{
+            **_advisor_kwargs(),
+            "retrieval_client_factory": definition_retrieval_factory,
+        })
         try:
             report = pipeline.explore_domain_only(domain.name, mode=mode)
         except NameConfirmationRequired as exc:
@@ -293,7 +297,11 @@ def create_app(
                 domain_id, exploration_stage="待确认",
                 explore_pending={"kind": "name_confirmation", "name_check": exc.name_check},
             )
-            return {"domain_id": domain_id, "status": "name_confirmation_required"}
+            return {
+                "domain_id": domain_id,
+                "status": "name_confirmation_required",
+                "retrieval": pipeline.metadata().get("retrieval", {"status": "disabled"}),
+            }
         except PipelineError as exc:
             repo.update_domain(domain_id, exploration_stage="待确认",
                                explore_pending={"kind": "error", "error": str(exc)})
@@ -303,6 +311,8 @@ def create_app(
         progress(80, "写入探索结果")
         # 组装与 import 同构的 domain JSON → 写入文件（不含 courses，courses 由 confirm-domain 后后台生成）
         domain_report = report["domain"]
+        retrieval_snapshot = pipeline.export_retrieval_snapshot()
+        retrieval = pipeline.metadata().get("retrieval", {"status": "disabled"})
         domain_data = {
             "domain": domain_id,
             "name": domain.name,
@@ -313,12 +323,13 @@ def create_app(
             "entry_requirements": domain_report.get("entry_requirements", ""),
             "classic_tracks": domain_report.get("classic_tracks", []),
             "anchor_courses": domain_report.get("anchor_courses", []),
-            "courses": [],  # courses@v8 尚未执行，留空
+            "courses": [],  # courses@v9 尚未执行，留空
+            "retrieval": retrieval_snapshot,
         }
         write_domain_file(app.settings.data_root, domain_id, domain_data)
         repo.update_domain(domain_id, exploration_stage="已生成")
         progress(100, "完成")
-        return {"domain_id": domain_id, "courses_found": 0}
+        return {"domain_id": domain_id, "courses_found": 0, "retrieval": retrieval}
 
     def _domain_explore_courses_handler(params: dict[str, Any], progress) -> dict[str, Any]:
         """domain_explore_courses 后台任务：只跑 courses@v8 → 结果写入 courses.json → 待确认。"""
@@ -336,9 +347,17 @@ def create_app(
         except FileNotFoundError:
             raise ValueError(f"领域文件不存在：raw/{domain_id}/domains.json，请先完成领域探索") from None
         progress(20, "初始化管线")
-        pipeline = DomainPipeline(**_advisor_kwargs())
+        pipeline = DomainPipeline(**{
+            **_advisor_kwargs(),
+            "retrieval_client_factory": definition_retrieval_factory,
+        })
         try:
-            report = pipeline.explore_courses_only(domain.name, domain_info, mode=mode)
+            report = pipeline.explore_courses_only(
+                domain.name,
+                domain_info,
+                mode=mode,
+                retrieval_snapshot=domain_info.get("retrieval"),
+            )
         except PipelineError as exc:
             repo.update_domain(domain_id, exploration_stage="待确认",
                                explore_pending={"kind": "error", "error": str(exc)})
@@ -366,7 +385,11 @@ def create_app(
         write_domain_courses_file(app.settings.data_root, domain_id, courses_data)
         repo.update_domain(domain_id, exploration_stage="待确认")
         progress(100, "完成")
-        return {"domain_id": domain_id, "courses_found": len(courses_data["courses"])}
+        return {
+            "domain_id": domain_id,
+            "courses_found": len(courses_data["courses"]),
+            "retrieval": pipeline.metadata().get("retrieval", {"status": "disabled"}),
+        }
 
     def _course_explore_handler(params: dict[str, Any], progress) -> dict[str, Any]:
         """course_explore 后台任务：LLM 探索课程教材 → 结果写入 explore_pending → 待确认。"""
@@ -1692,7 +1715,11 @@ def create_app(
         scope_hint = str(payload.get("scope_hint", "")).strip() or DEFAULT_SCOPE
         try:
             # dry-run 不写任何表：engine 置 None，避免在同步 handler 中复用共享 DB 引擎（联调 2026-08-28）
-            pipeline = DomainPipeline(**{**_advisor_kwargs(), "engine": None})
+            pipeline = DomainPipeline(**{
+                **_advisor_kwargs(),
+                "engine": None,
+                "retrieval_client_factory": definition_retrieval_factory,
+            })
         except Exception as exc:  # noqa: BLE001 - 初始化失败统一映射
             raise api_error(409, "LLM_UNAVAILABLE", f"管线初始化失败：{exc}") from exc
         try:
@@ -1706,14 +1733,25 @@ def create_app(
             )
         except NameConfirmationRequired as exc:
             # P12 阶段一：评估期直接返回标记，人工确认后以规范名重新发起
-            return {"dry_run": True, "confirmation_required": True, "name_check": exc.name_check}
+            return {
+                "dry_run": True,
+                "confirmation_required": True,
+                "name_check": exc.name_check,
+                "retrieval": pipeline.metadata().get("retrieval", {"status": "disabled"}),
+            }
         except PipelineError as exc:
             logger.warning("prompt-explore dry-run 失败：%s：%s", exc.code, exc)
             status_code = 400 if exc.code == "INVALID_PARAMS" else 502
             raise api_error(status_code, exc.code, str(exc)) from exc
         finally:
             pipeline.close()
-        return {"dry_run": True, "confirmation_required": False, "report": report, "calls": list(pipeline.step_calls)}
+        return {
+            "dry_run": True,
+            "confirmation_required": False,
+            "report": report,
+            "calls": list(pipeline.step_calls),
+            "retrieval": pipeline.metadata().get("retrieval", {"status": "disabled"}),
+        }
 
     @fastapi_app.post("/api/v1/courses/{course_id}/prompt-explores/dry-run")
     def course_prompt_explore_dry_run(

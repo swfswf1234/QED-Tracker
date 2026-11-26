@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import secrets
 import time
+from copy import deepcopy
 from typing import Any
 
 from qed_tracker.application.tutorial_pool import (
@@ -28,9 +29,14 @@ from qed_tracker.application.tutorial_pool import (
     pool_view,
 )
 from qed_tracker.prompt_lab import templates as templates_mod
-from qed_tracker.prompt_lab.priors import get_prior_for_step, legal_names
+from qed_tracker.prompt_lab.priors import get_prior_for_step, legal_names, resolve_prior_key
 from qed_tracker.prompt_lab.templates import _DEFAULT_SCOPE, STAGES
-from qed_tracker.providers.explore_advisor import ExploreAdvisorBase, _read_reference
+from qed_tracker.providers.definition_retrieval import (
+    MAX_REFERENCE_CHARS,
+    DefinitionRetrievalError,
+    RetrievalSnapshot,
+)
+from qed_tracker.providers.explore_advisor import REF_TEXT_LIMIT, ExploreAdvisorBase, _read_reference
 
 
 class PipelineError(RuntimeError):
@@ -73,14 +79,123 @@ class DomainPipeline(ExploreAdvisorBase):
 
     contract_version = "prompt-optimize-v3"
 
-    def __init__(self, **kwargs: Any) -> None:
+    def __init__(self, *, retrieval_client_factory=None, **kwargs: Any) -> None:
         # D1 缓解：合并后 courses 单次输出变长（12~16 门课完整 JSON），领域管线强制 max_tokens ≥16384。
         # （API/CLI 经 _advisor_kwargs 显式传 settings.llm_max_tokens=4096 会覆盖 setdefault，
         #   故用 max 下限而非 setdefault；8192 对 deepseek 长 JSON 仍会截断，故提到 16384。）
         kwargs["max_tokens"] = max(int(kwargs.get("max_tokens", 16384)), 16384)
         super().__init__(**kwargs)
+        self._retrieval_client_factory = retrieval_client_factory
+        self._retrieval_snapshot: dict[str, Any] | None = None
+        self.last_retrieval: dict[str, Any] = {"status": "disabled", "sources": [], "reasons": []}
         self.step_calls: list[dict[str, Any]] = []
         """每步一次调用明细（step/template_id/duration_ms，含修复重试耗时）。"""
+
+    def metadata(self) -> dict[str, Any]:
+        value = super().metadata()
+        value["retrieval"] = self.last_retrieval
+        return value
+
+    def export_retrieval_snapshot(self) -> dict[str, Any] | None:
+        """导出可写入 domains.json 的最小快照；courses 任务只消费该快照。"""
+        return deepcopy(self._retrieval_snapshot)
+
+    def _store_retrieval_snapshot(
+        self, reference: dict[str, Any], receipt: dict[str, Any],
+    ) -> dict[str, Any]:
+        self.last_retrieval = deepcopy(receipt)
+        self._retrieval_snapshot = {"receipt": deepcopy(receipt), "reference": deepcopy(reference)}
+        return reference
+
+    def _attach_retrieval_snapshot(
+        self, reference: dict[str, Any], snapshot: RetrievalSnapshot,
+    ) -> dict[str, Any]:
+        original_limit = REF_TEXT_LIMIT - MAX_REFERENCE_CHARS - 2
+        if len(reference["text"]) > original_limit:
+            reference = dict(reference)
+            reference["text"] = reference["text"][:original_limit]
+            reference["truncated"] = True
+        retrieval = snapshot.metadata()
+        separator = "\n\n" if reference["text"] else ""
+        available = REF_TEXT_LIMIT - len(reference["text"]) - len(separator)
+        block = snapshot.reference_text[:available]
+        reference = dict(reference)
+        reference["text"] += separator + block
+        retrieval["injected_chars"] = len(block)
+        retrieval["truncated"] = retrieval["truncated"] or len(block) < len(snapshot.reference_text)
+        return self._store_retrieval_snapshot(reference, retrieval)
+
+    def _reference_with_retrieval(self, domain_name: str, reference: dict[str, Any]) -> dict[str, Any]:
+        if self._retrieval_client_factory is None:
+            receipt = {
+                "status": "disabled", "term": domain_name, "domain": resolve_prior_key(domain_name),
+                "language": "zh", "limit": 1, "elapsed_ms": 0, "cache_hit": False,
+                "sources": [], "reasons": [], "injected_source_ids": [], "injected_chars": 0,
+                "truncated": False,
+            }
+            return self._store_retrieval_snapshot(reference, receipt)
+        retrieval_domain = resolve_prior_key(domain_name)
+        client = None
+        try:
+            client = self._retrieval_client_factory()
+            snapshot = client.retrieve(domain_name, domain=retrieval_domain, language="zh", limit=1)
+        except DefinitionRetrievalError as exc:
+            snapshot = RetrievalSnapshot.failure(domain_name, retrieval_domain, exc.reason)
+        except Exception:
+            snapshot = RetrievalSnapshot.failure(domain_name, retrieval_domain, "retrieval_failed")
+        finally:
+            if client is not None:
+                client.close()
+        return self._attach_retrieval_snapshot(reference, snapshot)
+
+    @staticmethod
+    def _valid_retrieval_snapshot(stored: Any) -> bool:
+        if not isinstance(stored, dict) or not isinstance(stored.get("receipt"), dict):
+            return False
+        if not isinstance(stored.get("reference"), dict):
+            return False
+        receipt = stored["receipt"]
+        reference = stored["reference"]
+        return (
+            receipt.get("status") in {"disabled", "ok", "partial", "no_evidence", "unavailable"}
+            and all(isinstance(receipt.get(key), str) for key in ("term", "domain", "language"))
+            and all(
+                isinstance(receipt.get(key), int) and not isinstance(receipt.get(key), bool)
+                and receipt[key] >= 0
+                for key in ("limit", "elapsed_ms", "injected_chars")
+            )
+            and isinstance(receipt.get("cache_hit"), bool)
+            and isinstance(receipt.get("truncated"), bool)
+            and all(
+                isinstance(receipt.get(key), list)
+                and all(isinstance(item, str) for item in receipt[key])
+                for key in ("reasons", "injected_source_ids")
+            )
+            and isinstance(receipt.get("sources"), list)
+            and all(isinstance(item, dict) for item in receipt["sources"])
+            and reference.get("mode") in {"direct", "text", "doc"}
+            and isinstance(reference.get("text"), str)
+            and len(reference["text"]) <= REF_TEXT_LIMIT
+            and isinstance(reference.get("truncated"), bool)
+        )
+
+    def _reference_with_stored_retrieval(
+        self, domain_name: str, reference: dict[str, Any], stored: Any,
+    ) -> dict[str, Any]:
+        """courses 单步只复用持久化快照；缺失或损坏时降级，绝不调用检索工厂。"""
+        if stored is None and self._retrieval_client_factory is None:
+            receipt = {
+                "status": "disabled", "term": domain_name, "domain": resolve_prior_key(domain_name),
+                "language": "zh", "limit": 1, "elapsed_ms": 0, "cache_hit": False,
+                "sources": [], "reasons": [], "injected_source_ids": [], "injected_chars": 0,
+                "truncated": False,
+            }
+            return self._store_retrieval_snapshot(reference, receipt)
+        if stored is not None and self._valid_retrieval_snapshot(stored):
+            return self._store_retrieval_snapshot(stored["reference"], stored["receipt"])
+        reason = "snapshot_missing" if stored is None else "invalid_snapshot"
+        snapshot = RetrievalSnapshot.failure(domain_name, resolve_prior_key(domain_name), reason)
+        return self._attach_retrieval_snapshot(reference, snapshot)
 
     def explore(
         self,
@@ -97,6 +212,7 @@ class DomainPipeline(ExploreAdvisorBase):
         courses_template = templates_mod.get_template("domain-explore", "courses")
 
         reference = _read_reference(mode, ref_text, ref_doc_path)
+        reference = self._reference_with_retrieval(domain_name, reference)
 
         # step1 领域探索与校验（名称需确认且未带人工确认时提前结束）
         domain = self._run(
@@ -170,6 +286,7 @@ class DomainPipeline(ExploreAdvisorBase):
         """只跑 domain@v9，不跑 courses@v9。用于 dry-run 评估和探索第一轮。"""
         domain_template = templates_mod.get_template("domain-explore", "domain")
         reference = _read_reference(mode, ref_text, ref_doc_path)
+        reference = self._reference_with_retrieval(domain_name, reference)
 
         # step1 领域探索与校验
         domain = self._run(
@@ -210,11 +327,15 @@ class DomainPipeline(ExploreAdvisorBase):
         mode: str = "direct",
         ref_text: str = "",
         ref_doc_path: str = "",
+        retrieval_snapshot: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """只跑 courses@v9，不跑 domain@v9。用于 confirm-domain 后的后台任务。"""
+        """只跑 courses@v9；只消费 domain 阶段快照，不再次调用检索客户端。"""
         courses_template = templates_mod.get_template("domain-explore", "courses")
-        # 参考输入要随 payload 进模型：此前只校验不传递，段2 实际拿不到检索证据
-        reference = _read_reference(mode, ref_text, ref_doc_path)
+        # 有快照时其 reference 已包含 domain 阶段的用户参考与证据，不再读取 ref_*。
+        fallback = _read_reference(mode, ref_text, ref_doc_path) if retrieval_snapshot is None else {
+            "mode": "direct", "text": "", "truncated": False,
+        }
+        reference = self._reference_with_stored_retrieval(domain_name, fallback, retrieval_snapshot)
 
         tracks = domain_info.get("classic_tracks", [])
         courses = self._run(

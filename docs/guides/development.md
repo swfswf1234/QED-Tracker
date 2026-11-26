@@ -1,7 +1,7 @@
 # 开发指南
 
 状态：Current
-最后更新：2026-10-15
+最后更新：2026-11-18
 
 本指南保存 QED-Tracker **怎么开发**：流程、步骤与边界。事实分工如下——
 
@@ -51,6 +51,13 @@
 > 环境名以[本地开发环境](../standards/local-dev.md)为准（本机为 `qed_env`；Windows 文件系统大小写
 > 不敏感，历史文档中的 `QED_env` 指向同一环境）。配置直读根仓库 `.env` 的 `QED_*` 变量，无根
 > `.env` 时使用内置最小默认值，详见[操作指南](operations.md)。
+
+> **缓存与构建产物政策（2026-11-18 用户裁决）**：仓库根目录不产生开发缓存目录——pytest 经
+> `pyproject.toml` 的 `addopts = "-p no:cacheprovider"` 关断缓存（`--lf/--ff/--sw` 快捷重跑随之停用，
+> 本仓无消费方）；ruff 的 `cache-dir` 指 `tmp/.ruff_cache`（缓存若必存只落临时区）；build backend
+> 由 setuptools 换 hatchling，editable 安装不再生成 src/ 下的 egg-info 构建残留（原
+> src/qed_tracker.egg-info 已删除、不再产生）。三类产物对服务
+> 运行面零消费（版本号读硬编码 `__version__`，包数据随源码目录读取），安装命令不变。
 
 ## 开发流程（六步）
 
