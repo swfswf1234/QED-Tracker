@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：QED-008
+主题：2026-08-service-and-book-download
+结论：Historical
+关闭日期：2026-08-05
+承接文档：服务与外部接口设计、下载与清单、
+-->
+
 # 2026-08 QED-Tracker 服务化与教材下载计划（service-and-book-download）
 
 状态：Historical（2026-08-12 归档：计划承接的 QED-008/009/012/013/015/016/017/020/021 已完成

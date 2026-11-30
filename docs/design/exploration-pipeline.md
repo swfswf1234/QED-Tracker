@@ -3,7 +3,7 @@
 设计状态：Accepted
 实现状态：In Progress
 确认状态：已确认
-最后更新：2026-11-27
+最后更新：2026-11-30
 关联代码：`src/qed_tracker/prompt_lab/`（pipeline/templates/priors）、`src/qed_tracker/providers/explore_advisor.py`、`src/qed_tracker/providers/definition_retrieval.py`、`src/qed_tracker/application/domain_file.py`（domains.json/courses.json/tutorials.json 读写与已完成收口）、`src/qed_tracker/api/main.py`（探索段）、`src/qed_tracker/cli.py`（domains explore / serve）
 关联测试：`tests/test_prompt_lab.py`、`tests/test_prompt_lab_course.py`、`tests/test_tutorial_pool.py`、`tests/test_definition_retrieval.py`、`tests/test_prompt_lab_api.py`、`tests/test_task_handlers.py`、`tests/test_cli_domains_explore.py`、`tests/test_cli_architecture.py`
 关联 ADR：[ADR 0001](../adr/0001-tracker-service-architecture.md)
@@ -107,6 +107,45 @@ QED-Tracker 的探索能力基于 **LLM 模板管线**，用于自动发现领�
 - **course_id 命名**：LLM 输出的 course_id 是**提案**（dry-run 预览），事实以领域标准答案为准
   （统一为有意义的英文语义 slug，如 `math_analysis`、`probability`；不再用编号前缀，
   见[知识录入设计](knowledge-import.md)）。
+
+### 模型调用预算与能力包络（A-1/A-2/A-3 实测，2026-11-01）
+
+> 来源：QED-072-A A-1/A-2/A-3 真机实测（原载 `docs/plans/2026-11-01-llm-chain-residuals.md`，
+> 指南副本 `docs/guides/local-llm.md` 于 2026-11-30 合并删除）。本表是**口径**，不是逐契约
+> 代码默认值：除探索链已落码的 `max(…, 16384)` 外，其余链仍取 `settings.llm_max_tokens`
+> 与各 advisor 传参，本表不预设改码。根侧 [REQ-194 本地模型稳定性轮](../../../docs/plans/2026-09-23-local-model-stability-round.md)
+> W17①「哪类调用进本地槽、哪类留云端」的路由取证以本节为 Tracker 侧调用面底账；本仓
+> `local` 是 dashscope 直连，只有 `qed-engine` 经 8900 网关才可能消费本地 GPU 槽位。
+
+**能力包络（实测值，随模型/运行时版本变化需重新取证）**：
+
+| 项 | 实测值 | 说明 |
+| --- | --- | --- |
+| 上下文窗口 | 40,960 token | 根仓库 registry 声明（`backend/qed_engine/services/llm/registry.py`）；旧口径 16384/19000 已作废 |
+| 输入字符上限 | 英文约 235k、中文约 70k（`max_tokens=128`） | 溢出是硬失败（网关透传 HTTP 400），不是静默截断；本机无 GGUF tokenizer，按字符边界当操作上限 |
+| 输出下限 | `max_tokens ≥ 1,024` | ≤256 时 9B 的思考链吃满预算、正文必空；结构化 JSON 契约建议 ≥2,048 |
+| 单次耗时 | 35~300s | `book-confirm` 118.7s、`mainline-prefill` 79~154s、`book-query` 40.6s；网关读超时 300s |
+| 契约稳定性 | 四条契约一次通过、repair 0 次 | 越界指令（候选描述/作者字段注入）被判为数据，未改变输出值域 |
+
+真实链路观测到的最大输入是 `paper-plan/assess@v1` 的 16,101 字符，距中文上限约 4.4 倍——
+**当前瓶颈是输出预算与耗时，不是输入规模**。
+
+**逐链预算**：窗口 `W = 40,960`，规则 `输入预算 + max_tokens + 余量 ≤ W`；输入预算按
+「中文 1 字符 ≈ 1 token、英文 4 字符 ≈ 1 token」保守换算。新契约先查窗口再定 `max_tokens`。
+
+| 链路 / 契约 | 输入预算 | `max_tokens` | 余量 |
+| --- | --- | --- | --- |
+| 探索段1 `domain-explore/domain@v9` | 16,384 | 16,384 | 8,192 |
+| 探索段2 `domain-explore/courses@v9` | 12,288 | 16,384 | 12,288 |
+| 探索段3 `course-explore/nominations@v4`、`tutorials@v5` | 8,192 | 8,192 | 24,576 |
+| 论文计划 `paper-plan/plan@v2` | 4,096 | 2,048 | 34,816 |
+| 论文评分 `paper-plan/assess@v1` | 18,432 | 4,096 | 18,432 |
+| 书籍检索词 `book-query/variants@v1` | 2,048 | 1,024 | 37,888 |
+| 书籍确认 `book-confirm/assess@v1` | 4,096 | 2,048 | 34,816 |
+| 主线预填 `mainline-prefill/prefill@v1` | 2,048 | 2,048 | 36,864 |
+
+探索链代码里的 `max(…, 16384)` 硬下限仍在（`src/qed_tracker/prompt_lab/pipeline.py`），
+放宽归 QED-073 Q73-b；上表只定口径，不改变各链现有默认值。
 
 ### 共享定义取证与跨任务快照（QED-087）
 
@@ -470,4 +509,5 @@ qed-tracker domains explore 高等数学 --confirm-name 高等数学
 | [知识录入设计](knowledge-import.md) | 手动入口（跳过 LLM 直接落库，复用同一状态机） |
 | [数据库设计](../architecture/database-design.md) | 状态机写主体（领域 6 态 / 课程 5 态）、explore_pending 载荷、写权限例外（共享表形状正本归根仓 master，本文镜像其受托建表面）；qt_knowledge/qt_books 落库 DDL 与状态机（本项目正本） |
 | [基线数据](../history/baselines/2026-08-prompt-explore-baseline.md) | 优化前后对照基线（qed_llm_calls 073~079） |
-| [架构 API](../architecture/api.md) | dry-run / apply-results / re-explore 端点定义 |
+| [架构 API](../architecture/api-contracts.md) | dry-run / apply-results / re-explore 端点定义 |
+| [LLM 链路收尾遗留](../plans/2026-11-01-llm-chain-residuals.md) | A-1/A-2/A-3 窗口与预算真值证据；A-5/A-6 遗留由 QED-086 承接 |

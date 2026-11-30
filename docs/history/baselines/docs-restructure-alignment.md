@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：—
+主题：docs-restructure-alignment
+结论：Historical
+关闭日期：2026-08-31
+承接文档：—
+-->
+
 # 文档体系范本对齐设计（docs-restructure-alignment）
 
 设计状态：Historical

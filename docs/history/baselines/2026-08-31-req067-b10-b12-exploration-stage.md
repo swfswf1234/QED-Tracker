@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：REQ-067
+主题：2026-08-31-req067-b10-b12-exploration-stage
+结论：Achieved
+关闭日期：2026-09-01
+承接文档：—
+-->
+
 # Exploration Stage Enhancement（REQ-067-B10 + B12）
 
 状态：Completed

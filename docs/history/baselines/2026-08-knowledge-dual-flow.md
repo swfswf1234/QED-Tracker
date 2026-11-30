@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：QED-043
+主题：2026-08-knowledge-dual-flow
+结论：Archived
+关闭日期：2026-08-29
+承接文档：—
+-->
+
 # 教材探索与下载：手动+自动双轨 + 知识体系梳理（QED-043 联动）
 
 状态：Draft（待用户评审后按 ADR 0003 迁 design/）

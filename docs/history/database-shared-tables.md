@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：—
+主题：database-shared-tables
+结论：Superseded
+关闭日期：2026-10-17
+承接文档：—
+-->
+
 # 数据库共享表设计（qed_domain / qed_course / qed_llm_calls / qed_knowledge_point）
 
 状态：Historical

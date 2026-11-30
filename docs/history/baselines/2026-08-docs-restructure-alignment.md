@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：QED-039
+主题：2026-08-docs-restructure-alignment
+结论：Achieved
+关闭日期：2026-09-01
+承接文档：—
+-->
+
 # QED-039 文档体系范本对齐 实施计划
 
 设计状态：Accepted

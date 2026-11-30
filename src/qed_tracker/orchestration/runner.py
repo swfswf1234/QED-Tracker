@@ -1,9 +1,9 @@
-"""Ordered step executor for the isolated QED-067 trial pipeline.
+"""Ordered step executor for the evidence-backed synthesis pipeline.
 
-Tool steps are injected handlers that only gather read-only evidence; every LLM
-call is observed on the wire (not assumed from configuration) so the recorded
-`prompt_template` values can be read back from `qed_llm_calls` in the same order
-— the gateway payload has no task/step passthrough (REQ pending to QED-Engine).
+设计关联（DesignRef）：docs/design/exploration-pipeline.md
+
+Tool steps gather read-only evidence; every LLM call is observed on the wire so
+recorded ``prompt_template`` values retain actual execution order.
 """
 
 from __future__ import annotations

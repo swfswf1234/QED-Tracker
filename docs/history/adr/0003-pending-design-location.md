@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：ADR 0003
+主题：0003-pending-design-location
+结论：Archived
+关闭日期：2026-08-23
+承接文档：文档治理规范「文档分类与事实边界」（design/、plans/ 行）与「文档生命周期」（决定①②）、「归档与删除」（决定③）；决定④存量豁免已无对象（条款完成
+-->
+
 # ADR 0003：待评审设计的目录流转（Draft 设计先入 plans/，确定后落 design/）
 
 状态：Absorbed（2026-09-21 用户确认转承接归档，[ADR 0010](../../adr/0010-absorbed-adr-archival.md)）

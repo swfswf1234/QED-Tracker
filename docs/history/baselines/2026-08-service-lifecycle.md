@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：—
+主题：2026-08-service-lifecycle
+结论：Historical
+关闭日期：2026-09-07
+承接文档：—
+-->
+
 # 服务生命周期脚本设计（service-lifecycle）
 
 归档状态：已归档（2026-09-07 自 docs/design/ 移入 history/baselines/）

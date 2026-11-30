@@ -2,14 +2,18 @@
 
 状态：Proposed（参数口径已由用户逐条裁决，本文待用户通读确认；**代码改动一律待「开始执行」指令**）
 实现状态：In Progress
-任务类型：Plan（本任务「标准与确认」的唯一入口文档）
-最后更新：2026-11-18
+确认状态：暂定
+任务类型：功能任务（QED-086 唯一主计划）
+最后更新：2026-11-27
 需求方：用户（2026-09-28 裁决：探索链三 prompt 链改由本地 9B 承载；2026-10-27 裁决：以「稳定输出超过基线」为验收定位，基线由本文定义）
 评审方：用户
-关联 ADR：[ADR 0001](../adr/0001-tracker-service-architecture.md)（服务与后台任务架构）、[ADR 0011](../adr/0011-artifact-placement-hygiene.md)（探针与过程产物落位）
+关联 ADR：[ADR 0001](../adr/0001-tracker-service-architecture.md)（服务与后台任务架构）、[ADR 0011](../history/adr/0011-artifact-placement-hygiene.md)（探针与过程产物落位）
 关联设计：[探索管线设计](../design/exploration-pipeline.md)（三模板契约的长期事实源）、[数据库设计](../architecture/database-design.md)（`explore_pending` 载荷与状态机写主体）
 关联 Tracker：QED-086（本计划；QED-073 与长期 QED-043 于 2026-11-18 并入）、[QED-067 计划（已归档）](../history/baselines/2026-09-14-local-llm-langchain.md)（LCEL 证据链试点，本文不覆盖；2026-11-01 关闭，其 Q73-m 冲突以本文为准）、[QED-072 归档](../history/baselines/2026-09-28-bailian-retire-local-only.md)（本地单通路与预算口径；2026-11-01 关闭）、[QED-074 归档](../history/baselines/2026-09-29-llm-dual-link-prompt-ledger.md)（双链路口径与 prompt 台账；2026-11-01 关闭）
+关联计划：[LLM 链路收尾遗留](2026-11-01-llm-chain-residuals.md)（QED-072-A 支撑材料，A-5/A-6 由本计划承接）、[段3 课程教材采选契约改造](../history/baselines/2026-10-31-qed084-stage3-tutorials-contract.md)（QED-084-A 提示面支撑，2026-11-01 关闭）
 归档判定：待关闭时按 [ADR 0009](../history/adr/0009-closed-plan-archival.md) 做 Retain/Delete 两态判定
+
+> 本计划只承载 QED-086 的任务状态、成功标准与执行记录；上述关联计划均为支撑材料，不单独挂台账。
 
 **分工（避免两个「唯一」）**：本文 = 评估基线标准 + 参数裁决 + 确认入口；
 `docs/design/exploration-pipeline.md` = 模板契约的长期事实源。冲突时：字段值域与链路行为以设计文档和代码为准，
@@ -258,7 +262,7 @@
 **结论与硬约束**：
 
 1. 抓取件**必须 `trust_env=False`**（或显式空代理），否则本机注册表代理会把全部境外请求打死——与
-   `docs/standards/local-dev.md` 记录的回环代理陷阱同源，此处表现为境外站 10054 而非 502。
+   `docs/guides/local-dev.md` 记录的回环代理陷阱同源，此处表现为境外站 10054 而非 502。
    **后继（2026-10-31，QED-084 W-2）**：该注册表代理后来转活而直连反死，硬约束已改为「只认显式 `proxy`、
    空串即直连、`trust_env` 恒 `False`」；本条记录不改写，现行口径见归档计划
    `docs/history/baselines/2026-10-31-qed084-stage3-tutorials-contract.md` 前置条件 P-1 与
@@ -604,7 +608,7 @@ LangChain 在本仓的实际用量只有 42 行（一个 35 行 `BaseChatModel` 
 
 ### 5.3 取证与运行的边界
 
-- 取证结果缓存到 `QED_DATA_ROOT` 的 `tmp/qed-tracker/evidence/<domain>/`（[ADR 0011](../adr/0011-artifact-placement-hygiene.md)），复跑不重抓；真实数据根零读写。
+- 取证结果缓存到 `QED_DATA_ROOT` 的 `tmp/qed-tracker/evidence/<domain>/`（[ADR 0011](../history/adr/0011-artifact-placement-hygiene.md)），复跑不重抓；真实数据根零读写。
 - 主机 allowlist：`zh.wikipedia.org` / `web.mit.edu` + `mitsg50.mit.edu` 类 MIT 官网域 / 清华学系官方域。TLS 校验默认开启，只能由用户显式配置关闭。
 - 默认测试**不得触网**：抓取件配 mock transport + 冻结 fixture；真实连通性由人工检查（本轮 W-10 即人工试跑）。
 - ① 步先只出**取证报告**（每源 URL、选中的段、字符数、是否命中「学科设置」节），不接 LLM；据此以实测替换 `E=850` 的推算值，再接 ②。
@@ -616,7 +620,7 @@ LangChain 在本仓的实际用量只有 42 行（一个 35 行 `BaseChatModel` 
 2. 采样窗口：单次调用 ≤300 s，一轮 S2 全采样（2 领域 × 2 课 × 3 次）≈ 40~60 min，须预留人工近失确认时间。
 3. 真实数据根零读写；模型只出可审阅报告，不写资源事实（AGENTS.md 强制约束）。
 4. 公网可达（W-10 新增）：`zh.wikipedia.org`、MIT 官网域、清华学系官方域三者需可解析可连；TLS 校验默认开启。
-   本机已知陷阱见[本地开发环境](../standards/local-dev.md)——注册表代理会劫持回环地址、代理死值导致公网连接失败，
+   本机已知陷阱见[本地开发环境](../guides/local-dev.md)——注册表代理会劫持回环地址、代理死值导致公网连接失败，
    属机器侧问题，按口径先定位并向人工交代判据，不为绕开主机容量而调业务参数。
 
 ## 工作项
@@ -630,7 +634,7 @@ LangChain 在本仓的实际用量只有 42 行（一个 35 行 `BaseChatModel` 
 | W-5 | 名称门禁与合法名集落码（R-2：`priors` 去掉「数学」别名、门禁只认合法名集）；采样探针随之带 `confirm_name_override` 走确认后半程 | 代码 + 守护测试 + 探针改造 | **完成**（2026-10-27：`priors.legal_names()` + `DOMAIN_PRIOR_ALIASES`，两域合法名集落码；探针 `--confirm-name`） |
 | W-6 | 校验器近失通道（`contract_warnings`）+ 训练来源 warning 守护 + 修复 prompt 补失败原因（G2） | 代码 + 守护测试 | 待「开始执行」 |
 | W-7 | 按 L3 采样：≥2 领域 × 每领域 ≥2 门课 × 3 次，**两种入口各一轮**（生产同构入口 / dry-run 全参入口），逐段填 L0~L2 表 | 采样结论追加本文 | 阻塞于 W-5/W-6 |
-| W-8 | 文档同步：`design/exploration-pipeline.md`（`intro`/`part` 值域、`scope_hint` 修复、超时）、`architecture/api.md`、`architecture/code-map.md`、`design/knowledge-import.md` | 文档 | 随 W-5/W-6 同批 |
+| W-8 | 文档同步：`design/exploration-pipeline.md`（`intro`/`part` 值域、`scope_hint` 修复、超时）、`architecture/api-contracts.md`、`architecture/code-map.md`、`design/knowledge-import.md` | 文档 | 随 W-5/W-6 同批 |
 | W-9 | 证据预算器改造（修 D-1 条数上限、D-2 单位与角色配额）+ `EvidenceSource` 按 family 配额保底 | 代码 + 守护测试（默认测试不触网） | **完成**（2026-10-27：D-1/D-2/D-3 三处各配守护，`tests/test_orchestration.py` 22 passed、ruff clean） |
 | W-10 | 真实抓取件 `wiki_fetch` / `university_fetch`（中文维基优先 + 只取首段/「学科设置」节、MIT 官网、清华学系页；TLS 默认开；allowlist；零写数据根；结果缓存 `QED_DATA_ROOT/tmp/qed-tracker/evidence/`），**先只出取证报告**，以实测替换 `E=850` 推算值 | 代码 + mock 测试 + `tmp/q89-evidence-*.txt` 取证报告 | **已授权，进行中** |
 | W-11 | 段1+段3 试跑两领域（`数学（高等数学）`、`计算机`），交付**输入原文与输出原文**给用户分析；据此判是否开段2 证据链（R-15） | 报告 + 留痕 id 列表 + `tmp/q90-run-*.json` | **段1 通过**（2026-10-27，记录见 §四）；段3 两域各一跑：CS 通过、数学连续两跳判负（O-1），复跑待段3 轮 |
@@ -761,6 +765,6 @@ QED-084-A 解散，提示面 Q84-l（覆盖判据供料）/Q84-o（跨套复用�
   用户确认后按[文档治理规范](../standards/doc-governance.md)以稳定名称迁入 `docs/design/`（拟名 `exploration-acceptance.md`），
   §一 的链路事实回写 `docs/design/exploration-pipeline.md`；本文留指针不留副本。
 - 关闭时可删部分：§四 过程记录（数字应已回写 design/验收表）、工作项的中间状态、已裁尽裁的待裁项行。
-- 探针与取证件（`tmp/q86_*.py`、`tmp/_q86_*.txt|json`）按 [ADR 0011](../adr/0011-artifact-placement-hygiene.md)
+- 探针与取证件（`tmp/q86_*.py`、`tmp/_q86_*.txt|json`）按 [ADR 0011](../history/adr/0011-artifact-placement-hygiene.md)
   在收口时清理或归位；重要实测结论必须已落本文，不得以探针为唯一承载。
 - 关闭动作由 `qed-closeout` 执行：门禁全绿 → 本文状态转 `Completed` → todo 行移入 `completed.md`。

@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：QED-043
+主题：2026-08-prompt-explore-baseline
+结论：Archived
+关闭日期：2026-08-26
+承接文档：—
+-->
+
 # 领域探索 prompt 优化基线（QED-043）
 
 状态：Active（基线已冻结：后续模板/先验优化一律以本文件第 5 节为对照基准；真实对照口径待用户评估确定）

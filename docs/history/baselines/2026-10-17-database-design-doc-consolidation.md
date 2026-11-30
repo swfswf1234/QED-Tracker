@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：QED-077
+主题：2026-10-17-database-design-doc-consolidation
+结论：Historical
+关闭日期：2026-10-17
+承接文档：数据库设计（本轮产物）、根仓 QED-Engine/docs/architecture/database-design.md（qed_* 形状正本）
+-->
+
 # 数据库设计文档合并（两文归一 + 镜像根仓共享表正本）（database-design-doc-consolidation）
 
 状态：Historical（2026-10-17 QED-077 关闭；关闭结果见[完成台账](../../trackers/completed.md)）

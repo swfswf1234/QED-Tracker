@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：—
+主题：2026-08-model-mode-config
+结论：Historical
+关闭日期：2026-09-07
+承接文档：—
+-->
+
 # 模型模式与密钥分置设计（model-mode-config）
 
 归档状态：已归档（2026-09-07 自 docs/design/ 移入 history/baselines/）

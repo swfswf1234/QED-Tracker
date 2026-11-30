@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：—
+主题：2026-09-11-exploration-contract-alignment
+结论：Historical
+关闭日期：2026-09-11
+承接文档：—
+-->
+
 # 探索契约对齐计划（exploration-contract-alignment）
 
 状态：Historical

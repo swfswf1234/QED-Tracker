@@ -1,11 +1,7 @@
 # 系统总览
 
 设计状态：Accepted
-实现状态：Implemented
-最后更新：2026-11-27
-关联代码：`src/qed_tracker/api/`、`src/qed_tracker/application/`、`src/qed_tracker/providers/`、`src/qed_tracker/db/`、`src/qed_tracker/cli.py`
-关联测试：`tests/test_api.py`、`tests/test_cli_architecture.py`、`tests/test_services.py`、`tests/test_paper_application.py`、`tests/test_db_models.py`
-关联 ADR：[ADR 0001](../adr/0001-tracker-service-architecture.md)
+关联文档：[API 设计](api-contracts.md)、[数据库实现与迁移说明](database-design.md)、[服务管理设计](../design/service-management.md)、[根服务总体架构](../../../docs/architecture/four-service-architecture.md)
 
 ## 定位与边界
 
@@ -13,7 +9,7 @@ QED-Tracker 是运行在 **8901** 的 HTTP 服务（`/api/v1`），负责对已�
 
 模型链路默认使用本地模型，API 作为备用。模型只生成检索计划和可审阅评估，不直接下载，不把判断写入资源事实；模型判断留痕与资源事实分离。冻结目录及候选匹配坚持严格门槛，不确定候选不得自动落盘。
 
-解析、OCR、质量审阅和知识发布属于 Axiom-Flow，不属于 QED-Tracker。QED-Tracker 向 Axiom-Flow 交付已登记资源时默认只上传，只有显式 `--parse` 才创建可能产生费用的解析任务。两个项目不互相导入 Python 包，跨项目能力经 HTTP 契约交互。
+解析、OCR、质量审阅和知识发布属于 Axiom-Flow，不属于 QED-Tracker。Tracker 直连 Axiom-Flow 的交付客户端为过渡消费面；显式交付已登记资源时默认只上传，只有显式 `--parse` 才创建可能产生费用的解析任务。两个项目不互相导入 Python 包，跨项目能力经 HTTP 契约交互。
 
 服务在 QED-Engine 中的位置、API 边界和数据库正本分别见根文档
 `../../../docs/architecture/four-service-architecture.md`、
@@ -86,6 +82,32 @@ flowchart TB
 | 模型客户端 | `llm_client.py`、`providers/paper_advisor.py`、`providers/book_advisor.py`、`main_line/advisor.py` | 统一本地/API 调用与审计；只产出检索计划、检索词变体和可审阅评估。 |
 | 确定性基础设施 | `downloader.py`、`inventory.py`、`axiom.py`、`config.py`、`db/engine.py` | 重试、PDF 校验、哈希、原子落盘、路径布局、HTTP 交付和配置/连接管理。 |
 
+### 主链路组织
+
+主链路把领域课程梳理、教材寻找、取书与复核组织为独立于渠道评估的能力面。课程体系从
+`qed_course` 读取学科课程、先修关系与学习阶段；标准答案 JSON 只经确认导入，不作为运行时事实源。
+教程与教材条目分别落在 `qt_knowledge` 与 `qt_books`，渠道尝试落在 `qt_sources`。
+
+```mermaid
+flowchart LR
+    COURSES["qed_course 课程体系"] --> API["8901 /api/v1 主链路端点"]
+    API --> ENTRIES["qt_knowledge / qt_books 教程与教材条目"]
+    ENTRIES --> SEARCH["providers 候选搜索"]
+    SEARCH --> FETCH["application/book_fetch.py 五阶段编排"]
+    FETCH --> RAW["raw/&lt;domain_id&gt;/&lt;course_id&gt;/ 成品区"]
+    RAW -->|"mark_owned 登记"| ENTRIES
+    API --> UI["8903 经 8900 消费课程与评审面"]
+```
+
+| 环节 | 稳定契约 |
+| --- | --- |
+| 课程体系 | `courses.py` 读取共享表，提供课程清单、先修关系、学习阶段与名称映射。 |
+| 教程与教材 | `qt_knowledge` 保存教程及引用，`qt_books` 保存教材选用、下载生命周期与持有事实。 |
+| 取书 | `application/book_fetch.py` 统一编排检索、确认、下载、暂存验收与登记；人工导入汇入同一登记服务。 |
+| 渠道记录 | `qt_sources` 保存实际来源尝试，`mainline channels` 聚合渠道有效性。 |
+| 成品落位 | 验收通过的 PDF 进入 `raw/<domain_id>/<course_id>/`；不设复制移交步骤。 |
+| 消费边界 | 课程、教程与书籍端点归 8901；8903 经 8900 消费，不直连 8901 或数据库。 |
+
 ### 任务状态与错误边界
 
 长操作（下载、批量取书、评估、探索）进入后台任务，状态持久化于 `qt_tasks`：
@@ -125,7 +147,7 @@ queued → running → succeeded
 - `QED_DATA_ROOT` 默认指向根仓库 `dataset/`。Tracker 只写 `raw/` 成品区与 `tmp/qed-tracker/downloads/` 暂存区；`parsed/`、`backups/` 不归 Tracker 写入。
 - 成品 PDF 位于 `raw/<domain_id>/<course_id>/`，领域通用资源与论文使用 `_general/` 分桶。下载中间态通过验收后才原子提升到 `raw/`。
 - 数据库是资源元数据、内容身份、任务与报告的正本，并保存成品文件指针；PDF 字节保存在文件根。路径可变，内容身份不变，校验与交付以数据库记录和磁盘内容一致为前提。
-- `meta/resources/`、`meta/selections/`、`meta/tasks/` 等 JSON 岛不再作为事实源；探索与手工导入的中间 JSON 只承担确认前的工作载荷，不替代资源登记。
+- `meta/resources/`、`meta/selections/`、`meta/tasks/` 等 JSON 岛不作为事实源；探索与手工导入的中间 JSON 只承担确认前的工作载荷，不替代资源登记。
 - 不隐式扫描数据根；显式人工导入的源 PDF 可在数据根外，落盘目标限数据根内；不移动或删除用户已有 PDF。登记只接受通过路径与内容校验的资源。
 
 ## 验证与维护
@@ -141,19 +163,8 @@ queued → running → succeeded
 7. Axiom 交付默认只上传；解析任务只由显式 `--parse` 创建。
 8. 8903 不直连 8901 或数据库，跨项目消费经 HTTP 契约完成。
 
-### 验证面
-
-| 验证面 | 主要测试 |
-| --- | --- |
-| API、任务与错误码 | `tests/test_api.py`、`tests/test_book_api.py`、`tests/test_task_handlers.py` |
-| 模型计划与评估边界 | `tests/test_paper_advisor.py`、`tests/test_book_llm_advisor.py`、`tests/test_main_line_advisor.py` |
-| 下载、验收与数据布局 | `tests/test_download_inventory.py`、`tests/test_book_fetch.py`、`tests/test_data_layout.py` |
-| 仓储、状态机与 schema | `tests/test_knowledge_repository.py`、`tests/test_db_models.py`、`tests/test_schema.py` |
-| 文档、链接与映射 | `tests/test_documentation.py` |
-
 ### 维护指针
 
-- API 端点与错误契约见 [API 设计](api.md)，模块映射见 [code-map](code-map.md)。
-- 数据库实现镜像、建表自愈与人工迁移窗口见 [数据库实现与迁移说明](database-design.md)。
-- 根服务拓扑与跨服务契约见 `../../../docs/architecture/four-service-architecture.md`、`../../../docs/architecture/api-contracts.md`；全库列级设计见 `../../../docs/architecture/database-design.md`。
-- 当前实现状态见[项目状态快照](../trackers/project-status.md)，可重复运行命令见[操作指南](../guides/operations.md)。公开 CLI、配置、资源 schema 或 Axiom 契约变化时，同步当前设计、模块映射与测试。
+- API 端点与错误契约见 [API 设计](api-contracts.md)，主链路组织见本页「主链路组织」节，模块映射见 [code-map](code-map.md)。
+- 数据库实现镜像与建表结构核对见 [数据库实现与迁移说明](database-design.md)。
+- 根服务拓扑与跨服务契约见 [根服务总体架构](../../../docs/architecture/four-service-architecture.md)、[根 API 契约](../../../docs/architecture/api-contracts.md)；全库列级设计见 [根数据库设计](../../../docs/architecture/database-design.md)。

@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：QED-084
+主题：2026-10-31-qed084-stage3-tutorials-contract
+结论：Historical
+关闭日期：2026-11-01
+承接文档：探索管线设计、下载管线设计
+-->
+
 # 段3 课程教材采选契约改造（QED-084）
 
 状态：Historical（2026-11-01 QED-084 收口；W-1/W-2/W-4~W-8 已交付并过全量门禁，W-3/W-9 与 Q84-h/i/j/l/o 转 QED-084-A 随行；关闭结果见[完成台账](../../trackers/completed.md)）

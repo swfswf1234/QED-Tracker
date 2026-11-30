@@ -2,9 +2,9 @@
 
 状态：Current
 确认状态：已确认
-最后更新：2026-09-21
+最后更新：2026-11-28
 治理对象：测试职责与隔离边界、门禁组成、治理契约测试的守护面清单、契约头、编写约定与新增流程
-依据：QED-Engine 根仓库 `docs/standards/testing.md`「三项目复用（范本）」适配（[ADR 0004](../history/adr/0004-standards-governance-alignment.md)）
+依据：QED-Engine 根仓库 `docs/standards/testing.md`「三项目复用（范本）」适配（[ADR 0004](../history/adr/0004-standards-governance-alignment.md)）；Tracker 目录契约见 [ADR 0013](../adr/0013-governance-standards-and-trackers-convergence.md)
 关联测试：`tests/test_documentation.py`
 
 ## 目的与边界
@@ -61,12 +61,26 @@
 | --- | --- | --- |
 | architecture | 架构文档入口集合、元数据、链接完整性 | `tests/test_documentation.py` |
 | design | 设计文档元数据、DesignRef 引用、代码/测试路径引用 | `tests/test_documentation.py` |
-| standards | 标准元数据、Legacy 词禁令、文档时效性 | `tests/test_documentation.py` |
-| guides | 操作入口不链历史、CLI 命令与 parser 一致 | `tests/test_documentation.py` |
-| trackers | tracker ID 唯一性、活跃计划关联、无重复关闭 | `tests/test_documentation.py` |
+| standards | 标准元数据、六份标准加索引的集合、Legacy 词禁令、文档时效性、索引纯导航 | `tests/test_documentation.py` |
+| guides | 操作入口不链历史、CLI 命令与 parser 一致、本地环境入口 | `tests/test_documentation.py` |
+| trackers | 五份 tracker 集合、ID 唯一性、活跃计划关联、冻结判据、完成证据、状态快照与 roadmap 边界 | `tests/test_documentation.py` |
 
 - 表格固定 3 列（治理面 / 守护内容 / 契约测试），首行为表头。
 - 新增治理面或既有治理面新增守护对象时，先更新本清单与契约测试 docstring，再改断言。
+
+#### Tracker 目录契约
+
+- 标准集合固定为 `doc-governance`、`adr-governance`、`code-standards`、
+  `storage-conventions`、`testing`、`cross-project-collaboration` 加 `index.md`。
+- tracker 集合固定为 `todo.md`、`completed.md`、`project-status.md`、`roadmap.md`、`index.md`；
+  子项目不设 `docs/goals/`。
+- `standards/index.md` 与 `trackers/index.md` 只导航；治理正文分别留在各标准与 todo「规则」。
+- `project-status.md` 不超过 40 行，只写总体阶段，不出现任务 ID、表格、端口、服务细节或测试计数。
+- `roadmap.md` 只写未立项方向，不出现任务 ID、执行状态、完成勾选、已实现事实或执行文件链接。
+- `completed.md` 使用 `ID / 关闭日期 / 结果 / 验证证据` 四列，ID 唯一且三事实列非空；
+  历史证据正文不压缩、不重写。
+- ADR 当前集合为 0001、0006、0010、0012、0013；0002～0009 与 0011 位于 `history/adr/`。
+  集合变化先按 ADR 治理规范决策，再同步白名单与断言。
 
 #### 契约头
 

@@ -1,4 +1,7 @@
-"""Declarative pipeline configuration and read-only tool validation."""
+"""Declarative pipeline configuration and read-only tool validation.
+
+设计关联（DesignRef）：docs/design/exploration-pipeline.md
+"""
 
 from __future__ import annotations
 

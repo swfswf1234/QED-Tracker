@@ -1,9 +1,10 @@
 # ADR 治理规范
 
 状态：Current
-最后更新：2026-09-21
+确认状态：已确认
+最后更新：2026-11-28
 治理对象：ADR 准入、编号、元数据、状态、取代关系与归档路径
-依据：QED-Engine 根仓库 `docs/standards/adr-governance.md` 治理模式；Absorbed 承接归档机制见 [ADR 0010](../adr/0010-absorbed-adr-archival.md)
+依据：QED-Engine 根仓库 `docs/standards/adr-governance.md` 治理模式；Absorbed 承接归档机制见 [ADR 0010](../adr/0010-absorbed-adr-archival.md)；现行目录集合见 [ADR 0013](../adr/0013-governance-standards-and-trackers-convergence.md)
 关联测试：`tests/test_documentation.py`（链接与元数据守护）
 
 ## 目的与边界

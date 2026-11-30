@@ -1,6 +1,6 @@
 """QED-Tracker FastAPI 服务（8901）。
 
-契约（docs/architecture/api.md；服务运行面见 docs/design/service-management.md）：
+契约（docs/architecture/api-contracts.md；服务运行面见 docs/design/service-management.md）：
 - 只读查询同步返回：健康、搜索、资源、目录、任务列表；
 - 写操作提交后台任务，状态 queued→running→succeeded/failed，并发上限 2；
 - 同内容（sha256）幂等复用，重复提交不产生重复文件。
@@ -332,7 +332,7 @@ def create_app(
         return {"domain_id": domain_id, "courses_found": 0, "retrieval": retrieval}
 
     def _domain_explore_courses_handler(params: dict[str, Any], progress) -> dict[str, Any]:
-        """domain_explore_courses 后台任务：只跑 courses@v8 → 结果写入 courses.json → 待确认。"""
+        """domain_explore_courses 后台任务：只跑 courses@v9 → 结果写入 courses.json → 待确认。"""
         domain_id = str(params.get("domain_id", "")).strip()
         if not domain_id:
             raise ValueError("domain_id 必填")
@@ -621,7 +621,7 @@ def create_app(
         return [_candidate_dict(item) for item in candidates]
 
     # ---------------- 论文探索服务化四端点（QED-068 B 步） ----------------
-    # 契约正本=docs/plans/2026-09-14-paper-pipeline-alignment.md「B 步设计节点」节 B-1。
+    # 契约正本：docs/design/paper-discovery.md、docs/architecture/api-contracts.md。
     # ⑤′：论文没有默认桶——domain_id 必填且须 qed_domain 已登记，缺失/不存在一律 422。
 
     def _selection_summary(report: dict[str, Any]) -> dict[str, Any]:
@@ -1077,7 +1077,7 @@ def create_app(
     ) -> int:
         """将 courses.json 中的课程同步到 qed_course 数据库表（幂等：已存在则更新）。
 
-        courses@v8 后台任务只写入 JSON 文件，不写入数据库。
+        courses@v9 后台任务只写入 JSON 文件，不写入数据库。
         apply_domain_results 需要从数据库查询课程，因此需要先同步。
         返回同步的课程数。
         """
@@ -1141,7 +1141,7 @@ def create_app(
         selected_courses = payload.get("selected_courses")
         if not isinstance(selected_courses, list):
             raise api_error(422, "INVALID_PARAMS", "selected_courses 必须是数组")
-        # 待确认状态下，courses@v8 写入的是 JSON 文件而非数据库，需先同步
+        # 待确认状态下，courses@v9 写入的是 JSON 文件而非数据库，需先同步
         _sync_courses_from_json_to_db(repo, domain_id, app.settings.data_root)
         try:
             kept = repo.apply_domain_results(domain_id, selected_courses)
@@ -1252,7 +1252,7 @@ def create_app(
         """确认领域知识：读取 domains.json → upsert QedDomain。
 
         如果 domains.json 中已有课程（手动导入），直接写入 courses.json，设置 stage="待确认"。
-        如果没有课程（LLM 探索），异步提交 courses@v8 后台任务。
+        如果没有课程（LLM 探索），异步提交 courses@v9 后台任务。
 
         幂等：重复 confirm 只覆盖，不重复创建。
         """
@@ -1296,7 +1296,7 @@ def create_app(
                 "message": "领域已确认，课程已从导入文件同步",
             }
         else:
-            # LLM 探索：提交 courses@v8 任务
+            # LLM 探索：提交 courses@v9 任务
             record = manager.submit("domain_explore_courses", {
                 "domain_id": domain_id,
                 "mode": "direct",
@@ -1305,7 +1305,7 @@ def create_app(
                 "domain_id": domain_id,
                 "task_id": record.task_id,
                 "exploration_stage": "探索中",
-                "message": "已提交 courses@v8 后台任务，轮询 GET /api/v1/tasks/{task_id} 等待完成",
+                "message": "已提交 courses@v9 后台任务，轮询 GET /api/v1/tasks/{task_id} 等待完成",
             }
 
     @fastapi_app.post("/api/v1/domains/{domain_id}/courses/import")

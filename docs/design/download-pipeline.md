@@ -15,10 +15,10 @@
 > qt_books/qt_knowledge/qt_sources 表 DDL 与状态机以
 > [数据库设计](../architecture/database-design.md)
 > 为准，本文档只链接不复制；论文链与 8901 端点契约、8902 Axiom 消费面不在本文档范围
-> （见[架构 API](../architecture/api.md)）。
+> （见[架构 API](../architecture/api-contracts.md)）。
 > 实现按下载登记计划完成（QED-050-D 已关闭，见[已完成任务台账](../trackers/completed.md)）；
 > schema 落地由 ensure_schema 承担（ADR 0006，无迁移 0018），代码模块与端点签名以
-> `src/qed_tracker/application/` 与[架构 API](../architecture/api.md) 为准。
+> `src/qed_tracker/application/` 与[架构 API](../architecture/api-contracts.md) 为准。
 
 ## 背景与问题
 
@@ -50,7 +50,7 @@ qt_books.status 承载（详见[数据库设计](../architecture/database-design
 （[数据库设计](../architecture/database-design.md)）、知识录入主体
 （[知识录入设计](knowledge-import.md)，本文档只承接其「书籍 PDF 导入」一段）、
 服务运行面与配置（[服务管理中心设计](service-management.md)）、8901 端点契约与
-8902 Axiom 交付（[架构 API](../architecture/api.md)）。
+8902 Axiom 交付（[架构 API](../architecture/api-contracts.md)）。
 
 ## 来源协议
 
@@ -431,7 +431,7 @@ page_count` 三列（唯一事实源），契约见
 `ResourceRecord` 退化为内存 DTO（D12）：`kind`/`title`/`source`/`file` 等字段语义与
 原 schema v1 一致，仅作为下载服务与 Axiom 交付的内部原语，不再写磁盘。
 Axiom 传输留痕（原 `meta/transfers/` 写入）已于 A 轮判废删除（D3），交付结果只经
-`push()` 返回值透出，见[架构 API](../architecture/api.md)「传输记录」。
+`push()` 返回值透出，见[架构 API](../architecture/api-contracts.md)「传输记录」。
 人工评审备注机制（曾存 MySQL `qt_resources.review_note`，QED-020）已随 QED-030 退役，
 语义由专用表 `notes` 字段承接；`manifest.jsonl` 保持停用，不再生成。
 
@@ -580,7 +580,7 @@ created_at/book_id 取首行；生产 `qed` 库上线新模型前须先执行同
 |---|---|
 | [知识录入设计](knowledge-import.md) | 上游：qt_books 行与 refs 的产生；书籍 PDF 导入另一入口 |
 | [数据库设计](../architecture/database-design.md) | qt_books/qt_sources DDL、状态机、Schema 自愈（唯一事实源）；三条生命周期状态机以该文档与本文档为准（原数据生命周期计划 2026-09-09 随 QED-050-E 关闭删除） |
-| [架构 API](../architecture/api.md) | 端点契约（④ 组重接线后同步）；8902 Axiom 交付消费面 |
+| [架构 API](../architecture/api-contracts.md) | 端点契约（④ 组重接线后同步）；8902 Axiom 交付消费面 |
 | [来源探索与评估计划](../plans/2026-09-source-discovery.md) | 渠道评估矩阵与持续探索工作（2026-09-07 自 design/ 移入 plans，ADR 0008） |
 | [服务管理中心设计](service-management.md) | 下载链运行面（服务启停、`.env` 与模型模式） |
 | [下载与清单设计（已归档）](../history/baselines/2026-07-acquisition-and-inventory.md) | 已并入本文档（2026-09-07，ADR 0008）：来源协议、选书要求、通用下载器与资源登记原语 |

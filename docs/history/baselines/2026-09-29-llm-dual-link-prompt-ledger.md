@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：QED-074
+主题：2026-09-29-llm-dual-link-prompt-ledger
+结论：Historical
+关闭日期：2026-11-01
+承接文档：论文发现设计、服务管理中心设计、
+-->
+
 # LLM 双链路口径与 prompt 资产台账（llm-dual-link-prompt-ledger）
 
 状态：Historical（2026-11-01 用户裁决收尾关闭：W-0/W-1/W-2/W-4 已交付，DL-1~DL-6 口径成文并同步进 `AGENTS.md` 与设计/架构文档；W-3 双跑与 W-5 根侧 REQ 转 QED-072-A；结果见[完成台账](../../trackers/completed.md)）

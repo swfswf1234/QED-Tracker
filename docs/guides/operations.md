@@ -1,29 +1,30 @@
 # 操作指南
 
 状态：Current
-最后更新：2026-10-15
+最后更新：2026-11-30
 
-本指南描述 QED-Tracker 的主流程操作：环境与本地配置 → 启动服务 → 健康检查 → 知识探索 → 下载（规划中）。命令均通过脚本或 `qed-tracker` CLI 执行；系统边界与契约见[系统总览](../architecture/system-overview.md)。
+本指南描述 QED-Tracker 的主流程操作：环境与本地配置 → 启动服务 → 健康检查 → 知识探索 → 下载（规划中）。命令均通过脚本或 `qed-tracker` CLI 执行；系统边界与契约见[系统总览](../architecture/overview.md)。
 
 ## 1. 环境配置与本地配置
 
 ### 1.1 Python 环境
 
 本机环境事实（conda 环境名/路径、Python 版本、机器标识、服务端口速查）以
-[本地开发环境](../standards/local-dev.md)为准，该文档仅在指定机器上生效、其他环境需复制并修改；
+[本地开发环境](local-dev.md)为准，该文档仅在指定机器上生效、其他环境需复制并修改；
 安装与门禁命令见[开发指南](development.md)「环境速查与命令矩阵」。本仓库所有命令统一经该
 conda 环境执行，避免 shell 落到 anaconda base 缺少项目依赖。
 
 ### 1.2 配置来源与优先级
 
 配置读取优先级：**真实环境变量 → 本仓库 `.env` → 根仓库 `.env`（自当前目录向上查找）→
-内置最小默认值**；只认 `QED_*` 变量 + 密钥变量 `API_KEY`（`TOML` 与 `QED_TRACKER_*` 前缀已退役）。
+内置最小默认值**；只认 `QED_*` 变量 + 密钥变量 `API_KEY`。本地 TOML 与旧业务配置前缀已退役，
+但 `QED_TRACKER_PORT`（服务监听端口）与 `QED_TRACKER_URL`（CLI 访问地址）仍为现行键。
 本仓库 `.env` 最小模板（`API_KEY` 与 `QED_DB_PASSWORD` 为独立运行底线键，不得删除）：
 
 ```dotenv
-QED_API_SELECT=local      # local=直连厂商；qed-engine=经 8900 网关（不接触密钥）
-API_KEY=                  # 模型调用密钥（LLM 探索必需）
-QED_MODEL=qwen3.7-plus    # 探索管线模型（P15 纪律：非思考型）
+QED_API_SELECT=local      # local/api=用 API_KEY 直连 dashscope；qed-engine=经 8900 网关（不接触密钥）
+API_KEY=                  # 模型调用密钥（LLM 探索必需；qed-engine 模式不接触）
+QED_MODEL=qwen-plus       # 文字模型代码默认值；本仓 .env 实际取值以服务配置为准（见服务管理设计）
 QED_DB_HOST=127.0.0.1
 QED_DB_PASSWORD=          # MySQL 密码（未配置时 8901 相关端点 409 降级，服务照常）
 QED_TRACKER_PORT=8901
@@ -31,6 +32,8 @@ QED_DATA_ROOT=D:\coding\QED-Engine\dataset
 ```
 
 其他常用键：`QED_LLM_TIMEOUT`（默认 300s，探索管线长生成依赖此值）、`QED_TRACKER_URL`（CLI 访问的 8901 地址）、`QED_PROXY`、`QED_TLS_VERIFY`（默认开启，仅可由用户显式关闭）、`QED_SOURCES`（渠道遍历顺序）、`QED_MAX_DOWNLOAD_BYTES`（下载字节硬顶，默认 512 MiB）。
+
+**`QED_API_SELECT` 语义钉**：本仓 `local`＝用自身 `API_KEY` 直连 dashscope 云端文字模型，**不是**本地 GPU 槽位；`qed-engine`＝经 8900 网关，才可能消费本地模型。两仓 `local` 语义不同（根仓库 `local`＝LM Studio 本地模型），跨项目勿按字面类比；模式优先级、代码默认值与运行态核对方针见[服务管理设计](../design/service-management.md)「模型调用模式」节。
 
 取书链键组（`QED_BOOK_*`，语义见[下载管线设计](../design/download-pipeline.md)）：
 `QED_BOOK_CANDIDATE_BUDGET`（候选级预算秒数，默认 300）、`QED_BOOK_MIN_PAGES`（机器验收页数下限，默认 10）、
@@ -50,7 +53,7 @@ dry-run 端点返回 409 而非崩溃。数据根内的 PDF 不会被隐式扫�
 
 ## 2. 启动服务（后台运行）
 
-以下命令统一经 `conda run -n qed_env` 执行（本地开发环境约定，见[本地开发环境](../standards/local-dev.md)）。
+以下命令统一经 `conda run -n qed_env` 执行（本地开发环境约定，见[本地开发环境](local-dev.md)）。
 
 ### 2.1 脚本方式（推荐，后台启动，支持启停管理）
 
@@ -142,10 +145,10 @@ qed-tracker domains explore 高等数学 --confirm-name 高等数学
   `--confirm-name <规范名>` 重跑即可贯穿后续步骤。
 - 输出含课程清单（stage 分层 + 前置关系）、graph TD 学习路径图与逐步调用明细；
   `--json`（全局选项，置于命令前）输出完整 JSON 便于脚本消费。
-- 每次调用的模板编号、完整问句与原始回答落共享表 `qed_llm_calls`，可经根仓库前端审核。
+- 每次调用的模板编号、完整问句与原始回答落共享表 `qed_llm_calls`，可经根仓库前端审核。留痕回读：`GET /api/v1/llm/calls?prompt_template=…&start=YYYY-MM-DD`；`prompt/response` 列为 `MEDIUMTEXT`（2026-11-29 W39.6A 起），表保留期口径见根仓库[数据库设计](../../../docs/architecture/database-design.md) §7.8。
 
 课程教材探索（为已知课程推荐「教材+习题集」成套方案）当前经 API dry-run 端点使用：
-`POST /api/v1/courses/{course_id}/prompt-explores/dry-run`，契约见[API 文档](../architecture/api.md)。
+`POST /api/v1/courses/{course_id}/prompt-explores/dry-run`，契约见[API 文档](../architecture/api-contracts.md)。
 
 #### 完整探索走查（推荐顺序）
 
@@ -164,7 +167,7 @@ qed-tracker domains explore 高等数学 --confirm-name 高等数学
 
    - 返回 `{dry_run, report: {course, tutorials}, calls}`：`tutorials` 为 2~4 套方案
      （set_no/name/position/intro/textbook_ref[]/exercise_ref[]/parallel_ref[]），`calls` 为逐步调用明细。
-   - 只探索一门即可验证课程管线；契约见[API 文档](../architecture/api.md)。
+   - 只探索一门即可验证课程管线；契约见[API 文档](../architecture/api-contracts.md)。
 6. **审阅与落库**：领域/课程探索结果经 apply-results 确认或 re-explore 重探
    （当前 CLI 未暴露 apply，可经 API），见[探索管线设计](../design/exploration-pipeline.md)；手动轨
    六步流程与状态机见[知识录入设计](../design/knowledge-import.md)。
@@ -197,7 +200,7 @@ qed-tracker domains explore 高等数学 --confirm-name 高等数学
 自动取书走五阶段链（检索→LLM 确认→下载→staging 机器验收→登记 owned），全部经 8901 后台
 任务执行（CLI 只提交+轮询），设计与验收标准见
 [下载管线设计](../design/download-pipeline.md)、端点契约见
-[API 文档](../architecture/api.md)：
+[API 文档](../architecture/api-contracts.md)：
 
 ```powershell
 qed-tracker mainline download <knowledge_id>

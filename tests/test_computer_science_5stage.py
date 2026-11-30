@@ -118,7 +118,7 @@ class FakeExploreAdvisor:
         }
 
     def explore_courses(self, domain_name: str, domain_info: dict, **kwargs) -> dict[str, Any]:
-        """模拟 courses@v8 响应。"""
+        """模拟 courses@v9 响应。"""
         self.calls += 1
         return {
             "domain": None,

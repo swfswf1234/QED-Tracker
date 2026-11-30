@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：QED-024
+主题：catalog-set-field
+结论：Historical
+关闭日期：2026-08-12
+承接文档：—
+-->
+
 # 套标记字段设计：catalog target 增加 set_no（QED-024，承接根仓库 REQ-028）
 
 设计状态：Historical（2026-08-12 归档：用户裁决 set_no 属 Plan 类别，确定方案后再进设计文档；

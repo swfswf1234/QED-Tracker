@@ -300,7 +300,7 @@ docs/knowledge/
 | --- | --- |
 | course 校验器契约 | 已实现数据文件版 `validate_course`（`domain_id`/`course_id`/`course_name` + 显式 `knowledge_id`/`book_id`，`tests/test_knowledge_import.py` 守护） |
 | 手动导入的审阅链 | 已按六步流程实现：`confirm` 双分支 + `courses/import` 手动捷径 + `GET /domains/{id}`/`GET /courses/{domain_id}` 确认视图（QED-050-D 联调接线） |
-| 书籍组端点（register/import/decide/start/fail/retry/complete/verify/reject/supersede/cancel/fetch） | **已实现（2026-09-06，QED-050-D；2026-09-11 QED-060 扩展）**：书级/教程级 fetch 与 import/register 重接线（[下载管线设计](download-pipeline.md)），旧八态端点 decide/retry/complete/reject/supersede 删除，start/fail/verify/cancel 4 个以新语义恢复（下载生命周期），契约见[架构 API](../architecture/api.md) ⑤ 组 |
+| 书籍组端点（register/import/decide/start/fail/retry/complete/verify/reject/supersede/cancel/fetch） | **已实现（2026-09-06，QED-050-D；2026-09-11 QED-060 扩展）**：书级/教程级 fetch 与 import/register 重接线（[下载管线设计](download-pipeline.md)），旧八态端点 decide/retry/complete/reject/supersede 删除，start/fail/verify/cancel 4 个以新语义恢复（下载生命周期），契约见[架构 API](../architecture/api-contracts.md) ⑤ 组 |
 | `import_domain` 落地范围 | 已对齐：`POST /domains/import` 只写文件 + 置已生成，courses 由 confirm 双分支/`courses/import` 写（`source` 参数退役） |
 | template.json | 已是数据文件版契约范本（`docs/knowledge/math-advanced/template.json`，干净文件名，`test_knowledge_docs_courses_conform_to_contract` 守护） |
 
@@ -313,7 +313,7 @@ docs/knowledge/
 | [探索管线设计](exploration-pipeline.md) | 自动轨（LLM）与手动轨共用同一状态机 |
 | [下载管线设计](download-pipeline.md) | 书籍 PDF 导入的下载执行语义（唯一事实源） |
 | [数据库设计](../architecture/database-design.md) | 状态机写主体（领域 6 态 / 课程 5 态）、写权限例外（共享表形状正本归根仓 master，本文镜像）；qt_knowledge/qt_books DDL 与 ID 规则（本项目正本） |
-| [架构 API](../architecture/api.md) | domains/import、courses/knowledge、knowledge/confirm 端点定义 |
+| [架构 API](../architecture/api-contracts.md) | domains/import、courses/knowledge、knowledge/confirm 端点定义 |
 | [探索管线设计](exploration-pipeline.md) 基线 | 标准答案数据为探索产出对照基准 |
 | [教程命名规范设计（已归档）](../history/baselines/2026-08-tutorial-naming.md) | 已并入本文档「教程命名规范」节（2026-09-07，ADR 0008） |
 

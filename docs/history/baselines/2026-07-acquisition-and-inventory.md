@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：—
+主题：2026-07-acquisition-and-inventory
+结论：Historical
+关闭日期：2026-09-07
+承接文档：—
+-->
+
 # 下载与清单设计（acquisition-and-inventory）
 
 归档状态：已归档（2026-09-07 自 docs/design/ 移入 history/baselines/）

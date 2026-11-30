@@ -48,9 +48,9 @@
     `database-shared-tables.md`（ADR 0007 拆分两文，2026-10-17 合并入 database-design.md，ADR 0012）。
 
 2026-09-07 类别调整（ADR 0008）：tracker-service.md 拆散退役（Axiom 消费面→
-[架构 API](../architecture/api.md)、配置→服务管理中心、书单→下载管线）；acquisition-and-inventory
+[架构 API](../architecture/api-contracts.md)、配置→服务管理中心、书单→下载管线）；acquisition-and-inventory
 并入下载管线；service-lifecycle 与 model-mode-config 合并为服务管理中心；source-discovery 移入
 [计划目录](../plans/2026-09-source-discovery.md)（QED-054）；tutorial-naming 并入知识录入；
 「接口契约/评审与来源/治理」三类解散。
 
-用户命令查[操作指南](../guides/operations.md)，系统级边界查[系统总览](../architecture/system-overview.md)。跨项目契约（端口、环境变量、dataset 布局）以 QED-Engine 根仓库 `docs/` 为准。
+用户命令查[操作指南](../guides/operations.md)，系统级边界查[系统总览](../architecture/overview.md)。跨项目契约（端口、环境变量、dataset 布局）以 QED-Engine 根仓库 `docs/` 为准。

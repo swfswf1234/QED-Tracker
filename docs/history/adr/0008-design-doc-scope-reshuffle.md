@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：ADR 0008
+主题：0008-design-doc-scope-reshuffle
+结论：Archived
+关闭日期：2026-09-07
+承接文档：设计索引（职责登记处与各类别行）；类别与流转规则见 文档治理规范「文档分类与事实边界」
+-->
+
 # ADR 0008：设计文档域职责重划
 
 状态：Absorbed（2026-09-21 用户确认转承接归档，[ADR 0010](../../adr/0010-absorbed-adr-archival.md)）

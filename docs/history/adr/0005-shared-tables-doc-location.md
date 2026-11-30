@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：ADR 0005
+主题：0005-shared-tables-doc-location
+结论：Archived
+关闭日期：2026-08-31
+承接文档：数据库共享表设计（决定①迁入结果与归属）、跨项目协作规范（决定②登记同步流程）；决定③由 ADR 0007 取代后同批归档
+-->
+
 # ADR 0005：共享表文档迁入 architecture/（跨项目契约升格为架构固定文档）
 
 状态：Absorbed（2026-09-21 用户确认转承接归档，[ADR 0010](../../adr/0010-absorbed-adr-archival.md)；决定③已先期被 [ADR 0007](0007-database-docs-split-by-table-family.md) 取代）

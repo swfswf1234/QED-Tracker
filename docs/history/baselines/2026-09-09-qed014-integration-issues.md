@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：QED-014
+主题：2026-09-09-qed014-integration-issues
+结论：Historical
+关闭日期：2026-09-09
+承接文档：探索管线设计、下载管线设计
+-->
+
 # QED-014 联调问题专项计划
 
 状态：Historical（已归档）

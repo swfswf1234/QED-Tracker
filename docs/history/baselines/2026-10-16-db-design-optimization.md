@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：QED-076
+主题：2026-10-16-db-design-optimization
+结论：Historical
+关闭日期：2026-10-16
+承接文档：数据库专用表设计、数据库共享表设计、下载管线设计、论文发现设计
+-->
+
 # 数据库设计评估与优化（共享表受托建表对齐 + 专用表精简）（db-design-optimization）
 
 状态：Historical（2026-10-16 QED-076 关闭；关闭结果见[完成台账](../../trackers/completed.md)）

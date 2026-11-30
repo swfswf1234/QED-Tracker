@@ -1,4 +1,7 @@
-"""LangChain adapter that preserves QED-Tracker's LlmClient boundary."""
+"""LangChain adapter that preserves QED-Tracker's LlmClient boundary.
+
+设计关联（DesignRef）：docs/design/exploration-pipeline.md
+"""
 
 from __future__ import annotations
 

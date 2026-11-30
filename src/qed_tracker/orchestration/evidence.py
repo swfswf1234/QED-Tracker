@@ -1,16 +1,10 @@
 """Bounded, deterministic evidence bundles for local-model synthesis.
 
-Budgeting contract (QED-073 W-9, rulings R-14/R-16, 2026-10-27):
+设计关联（DesignRef）：docs/design/exploration-pipeline.md
 
-* The **observable** unit on this repository's production path is characters — the 8900
-  gateway returns no ``usage`` block (``llm_client.py`` sets ``last_usage`` to ``{}``), so
-  token counts can never be read back. Character counts are therefore what G5 accounts for.
-* ``estimated_tokens`` is a **weighted estimate** used only to protect the model context
-  window: CJK text is ~1 token per character, ASCII is ~4 characters per token. The former
-  ``len(json) / 4`` estimate under-counted Chinese evidence by ~4x, which let the trim loop
-  sit out while a Chinese bundle approached the whole window (the empty-body failure mode).
-* Free-text roles get **role quotas** instead of a budget divided by field count, and
-  over-budget sources are dropped **whole** — a subject introduction is never cut mid-sentence.
+Character counts are the observable accounting unit. ``estimated_tokens`` is a
+weighted context-window guard; free-text roles use quotas and over-budget sources
+are dropped whole rather than truncated mid-sentence.
 """
 
 from __future__ import annotations

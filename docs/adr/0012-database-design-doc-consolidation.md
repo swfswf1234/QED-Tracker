@@ -2,11 +2,21 @@
 
 状态：Accepted
 日期：2026-10-17
-最后更新：2026-10-17
+最后更新：2026-11-28
 领域：工程治理
 决策阶段：v1.0
 取代：[ADR 0007](../history/adr/0007-database-docs-split-by-table-family.md)（数据库设计文档按表族拆分——本 ADR 撤销其拆分，合并回单一 `database-design.md`）
 被取代：—
+
+## 现行说明（2026-11-28）
+
+本 ADR 的「Tracker 数据库说明合并为单文件」与「`qed_*` 只作受托建表镜像」继续有效。根仓库
+[ADR 0035](../../../docs/adr/0035-unified-sixteen-table-database-design.md) 随后进一步集中全库设计权威，
+因此决定2中「`qt_*` 五表由本文承载列级正本」已部分取代：当前全部 16 表的列级正本都在根数据库总设计，
+Tracker 的 `database-design.md` 只保留建表实施形状、迁移顺序、运行约束与明确标注的实现镜像。
+
+生产 `qed` 库 DDL 仍由人工窗口执行；设计集中不改变 Tracker 的表族实施所有权，也不授权自动迁移。
+现行镜像边界见[数据库实现与迁移说明](../architecture/database-design.md)。
 
 ## 背景
 
@@ -65,5 +75,5 @@ QED-076（2026-10-16）后前提变了：`qed_domain`/`qed_course` 的**结构�
   根仓 `QED-Engine/docs/architecture/database-design.md`（`qed_*` 形状正本）
 - 关联 ADR：[ADR 0007](../history/adr/0007-database-docs-split-by-table-family.md)（被取代）、
   [ADR 0006](0006-database-model-as-schema-rebuild.md)（模型即 schema 口径）、
-  [ADR 0011](0011-artifact-placement-hygiene.md)（历史引用不改写）
+  [ADR 0011](../history/adr/0011-artifact-placement-hygiene.md)（历史引用不改写）
 - 承载任务：QED-077（[合并计划](../history/baselines/2026-10-17-database-design-doc-consolidation.md)，已按 ADR 0009 Retain 归档）

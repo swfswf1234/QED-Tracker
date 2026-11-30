@@ -191,7 +191,7 @@ def test_domain_explore_handler_writes_pending(client, repo, tmp_path):
                 "stages": ["基础", "主干", "分支", "前沿"],
                 "prior_knowledge": "",
             },
-            "courses": None,  # 标记未跑 courses@v8
+            "courses": None,  # 标记未跑 courses@v9
         }
         mock_instance.step_calls = []
         snapshot = {"receipt": deepcopy(_RETRIEVAL_RECEIPT), "reference": deepcopy(_RETRIEVAL_REFERENCE)}
@@ -212,7 +212,7 @@ def test_domain_explore_handler_writes_pending(client, repo, tmp_path):
     data = read_domain_file(tmp_path, "math")
     assert data["domain"] == "math"
     assert data["name"] == "数学"
-    assert len(data["courses"]) == 0  # courses@v8 尚未执行，留空
+    assert len(data["courses"]) == 0  # courses@v9 尚未执行，留空
     assert data["description"] == "数学领域"
     assert data["retrieval"] == snapshot
 

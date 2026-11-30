@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：QED-075
+主题：2026-09-30-todo-governance-round
+结论：Historical
+关闭日期：2026-09-30
+承接文档：—
+-->
+
 # todo 任务管理治理轮（QED-075）
 
 状态：Historical（2026-09-30 QED-075 关闭；全轮举证见文末「执行日志」与[完成台账](../../trackers/completed.md)）

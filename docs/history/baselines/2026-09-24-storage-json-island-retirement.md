@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：QED-071
+主题：2026-09-24-storage-json-island-retirement
+结论：Historical
+关闭日期：2026-09-26
+承接文档：下载管线设计、专用表设计、系统总览、主链路
+-->
+
 # QED-071 存储链路治理实施计划（meta JSON 岛退役 + staging 生命周期）
 
 状态：Historical（2026-09-26 QED-071 关闭；A 轮证据见「A 轮收口记录」，Q1~Q5 裁决见「进度与复核记录」，B 轮执行与举证见「B 轮收口记录」；关闭后遗留见[完成台账](../../trackers/completed.md)）

@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：REQ-064
+主题：2026-08-engine-exploration-alignment
+结论：Historical
+关闭日期：2026-09-01
+承接文档：—
+-->
+
 # QED-Engine 探索对齐承接设计（根仓库 REQ-064/065 配合清单）
 
 归档状态：已归档

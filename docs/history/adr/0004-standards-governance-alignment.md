@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：ADR 0004
+主题：0004-standards-governance-alignment
+结论：Archived
+关闭日期：2026-08-31
+承接文档：产物即落点——文档治理规范、ADR 治理、测试架构与门禁、跨项目协作规范、本地开发环境 与根 CLAUDE.md
+-->
+
 # ADR 0004：规范体系对齐根仓库治理模式
 
 状态：Absorbed（2026-09-21 用户确认转承接归档，[ADR 0010](../../adr/0010-absorbed-adr-archival.md)）

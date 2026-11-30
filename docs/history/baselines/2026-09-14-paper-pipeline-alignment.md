@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：QED-068
+主题：2026-09-14-paper-pipeline-alignment
+结论：Achieved
+关闭日期：2026-10-15
+承接文档：论文发现设计、探索管线设计、下载管线设计
+-->
+
 # 论文探索与下载链路整合（paper-pipeline-alignment）
 
 状态：已关闭（2026-10-15 收尾轮）

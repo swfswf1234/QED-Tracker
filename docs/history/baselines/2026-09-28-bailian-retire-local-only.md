@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：QED-072
+主题：2026-09-28-bailian-retire-local-only
+结论：Historical
+关闭日期：2026-11-01
+承接文档：论文发现设计（「百炼边界」节须改写）、
+-->
+
 # 百炼退役与本地链路独占（bailian-retire-local-only）
 
 状态：Historical（2026-11-01 用户裁决收尾关闭；立案前提「百炼退役 + 通路唯一」已于 2026-09-29 被 [QED-074](2026-09-29-llm-dual-link-prompt-ledger.md) 改判，交付面并入该计划；W-0 取证与 W-8 步骤 1~3 为实际交付物，W-1~W-3/W-6/W-7 转 QED-072-A；结果见[完成台账](../../trackers/completed.md)）

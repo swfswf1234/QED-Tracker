@@ -76,7 +76,7 @@
   最终读数 **103 passed, 2 warnings in 4.84s**；两条均为既有 SQLAlchemy SQLite datetime adapter 弃用警告。
 - 2026-11-27 文档同步：探索设计补齐生产 domain/courses 快照、回执字段、降级原因、12 秒总期限与 128KiB/8000/2000 字符边界；code-map 登记客户端、管线、handler、文件层与测试映射。文档治理相关 7 项复跑实际通过：**7 passed in 0.62s**（入口集合、元数据、链接、代码/测试引用、legacy、活跃计划关联、todo 零过程叙述）。
 - 2026-11-27 安全边界：本轮只使用临时目录、临时 SQLite、假 transport 与假 LLM；未访问真实 8900/8901、运行库、真实 dataset、公网或真实模型，未执行 git 写操作。真实 8900 重启后的生产工厂、两任务回执与持久化快照 demo 仍未验收；QED-087 保持 In Progress。
-- 2026-11-27 主会话复跑：Tracker 全量 **827 passed, 1 skipped**，Ruff 通过，文档门禁 **9 passed**，CLI 版本与 catalog 冒烟通过，`git diff --check` 通过。独立复审发现 `system-overview.md` 对人工导入源路径的表述与 API 契约冲突，已按实现改为“源可在数据根外、落盘目标限根内”，文档门禁复跑通过；无其余 Critical/Important 阻止项。
+- 2026-11-27 主会话复跑：Tracker 全量 **827 passed, 1 skipped**，Ruff 通过，文档门禁 **9 passed**，CLI 版本与 catalog 冒烟通过，`git diff --check` 通过。独立复审发现 `overview.md` 对人工导入源路径的表述与 API 契约冲突，已按实现改为“源可在数据根外、落盘目标限根内”，文档门禁复跑通过；无其余 Critical/Important 阻止项。
 
 ## 验证与验收
 

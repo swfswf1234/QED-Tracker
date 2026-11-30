@@ -2,11 +2,28 @@
 
 状态：Accepted
 日期：2026-09-06
-最后更新：2026-09-06
+最后更新：2026-11-28
 领域：数据与持久化
 决策阶段：v0.1
 取代：—
 被取代：—
+
+## 现行说明（2026-11-28）
+
+本 ADR 的无迁移链与建表自愈策略继续有效，但适用边界已随全库设计正本集中而收窄：
+
+- Tracker 不维护 Alembic；`Base.metadata` 声明五张 `qt_*` 表与 `qed_domain`、`qed_course`，
+  `qed_llm_calls` 仅做缺失建表与缺列追加，绝不 DROP 重建。
+- `ensure_schema` 只比较列名集合与主键；类型、宽度、可空性或索引漂移不会被自动修正，已有生产表
+  必须走人工备份、先 `ALTER`、后改模型的窗口。
+- 根仓库 [ADR 0035](../../../docs/adr/0035-unified-sixteen-table-database-design.md) 已把全部 16 张表的
+  列级设计正本集中到根数据库总设计。因此「ORM 即 schema」只表示 Tracker 的**建表实施形状**，
+  不再表示列级设计权威；形状变化先改根总设计，再同步 ORM、Tracker 实现镜像与测试。
+- 生产 `qed` 库 DDL 仍属人工窗口；真实 MySQL 冒烟只允许 `qed_test`，测试通过不构成生产已同步证据。
+- `docs/knowledge/` 标准答案 JSON 继续承担知识确认输入与对照基准；资源、任务和报告事实不回退到
+  JSON 岛。
+
+现行实现与迁移细节见[数据库实现与迁移说明](../architecture/database-design.md)。
 
 ## 背景
 
@@ -62,7 +79,7 @@
 ## 关联
 
 - 关联标准：[文档治理规范](../standards/doc-governance.md)、
-  [测试架构与门禁](../standards/testing.md)、[本地开发环境](../standards/local-dev.md)
+  [测试架构与门禁](../standards/testing.md)、[本地开发环境](../guides/local-dev.md)
 - 关联文档：[数据库设计](../architecture/database-design.md)（迁移史改写为「Schema 自愈」；
   原按表族拆分两文已于 ADR 0012 合并回单文件）、
   [代码映射](../architecture/code-map.md)（db 模块登记）、

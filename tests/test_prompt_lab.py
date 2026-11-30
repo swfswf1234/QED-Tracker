@@ -126,7 +126,7 @@ def test_legal_names_cover_official_names_and_aliases_only() -> None:
 
 
 def test_get_prior_for_step_trims_by_step() -> None:
-    """分步裁剪注入表：domain=4 键 / courses=全量（path 步已并入 courses@v8）。"""
+    """分步裁剪注入表：domain=4 键 / courses=全量（path 步已并入 courses@v9）。"""
     assert set(PRIOR_KEYS_BY_STEP["domain"]) == {
         "naming_convention", "tracks_hint", "anchor_courses", "level_default",
     }
@@ -253,7 +253,7 @@ def test_every_step_share_cataloger_role() -> None:
     assert "本步把确定性程序" in by_step["tutorials"].system
 
 
-# ---------------- step2 courses@v8 校验（并入原 path 规则） ----------------
+# ---------------- step2 courses@v9 校验（并入原 path 规则） ----------------
 
 _SUMMARY_OK = (
     "研究该领域的核心对象与基本方法，把初等结论推广到更一般的结构上，"
@@ -908,7 +908,7 @@ def test_pipeline_accepts_track_in_branch_directions() -> None:
 
 
 def test_pipeline_rejects_cyclic_prerequisites() -> None:
-    """prerequisites 成环由 courses@v8 validate 兜底（原 path 步规则并入）。"""
+    """prerequisites 成环由 courses@v9 validate 兜底（原 path 步规则并入）。"""
     cyclic = {"courses": [
         _course("a", "课程甲", prerequisites=["b"]),
         _course("b", "课程乙", prerequisites=["a"]),

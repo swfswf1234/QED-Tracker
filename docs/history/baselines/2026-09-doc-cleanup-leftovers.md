@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：—
+主题：2026-09-doc-cleanup-leftovers
+结论：Historical
+关闭日期：2026-09-11
+承接文档：—
+-->
+
 # 文档清理遗留问题清单（2026-09-09）
 
 状态：Historical

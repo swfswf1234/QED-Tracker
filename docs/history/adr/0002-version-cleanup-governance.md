@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：ADR 0002
+主题：0002-version-cleanup-governance
+结论：Archived
+关闭日期：2026-08-21
+承接文档：文档治理规范「版本末期文档整理」节（决定①③④）；待办列表 长期任务 QED-039（决定②）
+-->
+
 # ADR 0002：版本末期文档整理长效机制
 
 状态：Absorbed（2026-09-21 用户确认转承接归档，[ADR 0010](../../adr/0010-absorbed-adr-archival.md)）

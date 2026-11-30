@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：—
+主题：database-schema-ownership
+结论：Archived
+关闭日期：2026-08-16
+承接文档：—
+-->
+
 # 数据库设计：qt_* 表结构（qed 库）
 
 设计状态：Retired

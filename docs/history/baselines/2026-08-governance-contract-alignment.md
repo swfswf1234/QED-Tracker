@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：QED-022
+主题：2026-08-governance-contract-alignment
+结论：Historical
+关闭日期：2026-09-01
+承接文档：—
+-->
+
 # 治理契约范本对齐（QED-022，承接根仓库 REQ-023）
 
 归档状态：已归档

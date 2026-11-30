@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：—
+主题：database-private-tables
+结论：Superseded
+关闭日期：2026-10-17
+承接文档：—
+-->
+
 # 数据库专用表设计（qt_knowledge / qt_books / qt_sources / qt_tasks / qt_selections）
 
 状态：Historical

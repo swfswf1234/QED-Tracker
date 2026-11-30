@@ -27,7 +27,7 @@ _REPORT = {
         "path": {"notes": "", "edges": [], "graph_td": "graph TD\n"},
     },
     "calls": [{"step": "domain", "template_id": "domain-explore/domain@v9", "duration_ms": 5},
-              {"step": "courses", "template_id": "domain-explore/courses@v8", "duration_ms": 6}],
+              {"step": "courses", "template_id": "domain-explore/courses@v9", "duration_ms": 6}],
 }
 
 
@@ -59,7 +59,7 @@ def test_domains_explore_prints_report_and_calls(settings, monkeypatch, capsys) 
     assert payload["mode"] == "direct"
     assert payload["confirm_name_override"] == ""
     out = capsys.readouterr().out
-    assert "domain-explore/courses@v8" in out  # calls 明细
+    assert "domain-explore/courses@v9" in out  # calls 明细
     parsed = __import__("json").loads(out)
     assert parsed["report"]["domain"]["final_name"] == "高等数学"
 

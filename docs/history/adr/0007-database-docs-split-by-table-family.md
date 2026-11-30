@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：ADR 0007
+主题：0007-database-docs-split-by-table-family
+结论：Superseded
+关闭日期：2026-09-07
+承接文档：原拆分两文 数据库共享表设计 与 数据库专用表设计（2026-10-17 合并入 数据库设计 并归档 history/，ADR 0012）；「一个事实一个维护位
+-->
+
 # ADR 0007：数据库设计文档按表族拆分（共享/专用两文 + DDL 展示统一）
 
 状态：Superseded（原 Absorbed 2026-09-21；2026-10-17 按表族拆分决定被 [ADR 0012](../../adr/0012-database-design-doc-consolidation.md) 撤销，合并回单一 database-design.md）

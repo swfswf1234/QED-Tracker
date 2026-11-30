@@ -1,6 +1,6 @@
 """prompt_lab 管线（QED-043）：领域与课程知识探索编排器。
 
-领域管线（v8 两步，2026-09-03 用户裁决：path@v5 并入 courses@v8，输出即标准答案同构）：
+领域管线（两步：domain@v9 → courses@v9，输出即标准答案同构）：
 domain（领域校验与探索）→ courses（核心课程 + stage 层级 + prerequisites 先修）。
 课程管线（QED-084 五步链）：nominations（模型提名）→ 核验（provider 证真，确定性）→
 三问（形状判定，确定性）→ 补提名（不足时一轮）→ tutorials（模型只在核验集内取舍并写中文说明）。
@@ -316,7 +316,7 @@ class DomainPipeline(ExploreAdvisorBase):
                 "entry_requirements": domain["entry_requirements"],
                 "prior_knowledge": domain.get("prior_knowledge", ""),
             },
-            "courses": None,  # 标记未跑 courses@v8
+            "courses": None,  # 标记未跑 courses@v9
         }
 
     def explore_courses_only(

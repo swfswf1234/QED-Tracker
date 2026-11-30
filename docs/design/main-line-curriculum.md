@@ -9,7 +9,7 @@
 关联 ADR：—
 需求方：QED-Engine（8903 前端知识链路；根仓库 [downloads-flow.md](../../../docs/design/downloads-flow.md) 五阶段对齐）
 执行方：QED-Tracker
-上承架构：[主链路架构](../architecture/main-line.md)（Accepted，QED-026 已实现，见[已完成任务台账](../trackers/completed.md)）
+上承架构：[系统总览「主链路组织」](../architecture/overview.md#主链路组织)（Accepted，QED-026 已实现，见[已完成任务台账](../trackers/completed.md)）
 
 ## 1. 课程体系（历史模型留档，已由知识链承接）
 
@@ -98,7 +98,7 @@
 
 ## 关联文档
 
-- [主链路架构](../architecture/main-line.md)（Accepted，QED-026 已实现）
+- [系统总览「主链路组织」](../architecture/overview.md#主链路组织)（Accepted，QED-026 已实现）
 - [下载管线设计](download-pipeline.md)（取书/登记语义承接）
 - [知识录入设计](knowledge-import.md)（教材条目模型承接）
 - [下载管线设计](download-pipeline.md)（下载/登记链路复用）

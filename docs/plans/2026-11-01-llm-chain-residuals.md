@@ -1,17 +1,19 @@
 # LLM 链路收尾遗留（llm-chain-residuals）
 
 状态：Accepted（2026-11-01 随 QED-072 / QED-074 收尾承接立项；2026-11-01 用户裁决：A-7 全量改名、A-4 迁入 `guides/`、A-8 先跑小调用；2026-11-18 用户裁决 QED-072-A 解散，A-5/A-6 转 QED-086）
-任务类型：Plan
-最后更新：2026-11-18
+任务类型：支撑材料（QED-086 主计划所有）
+最后更新：2026-11-27
 需求方：用户（2026-11-01 裁决：QED-072 与 QED-074 开始收尾，基本口径已定，遗留项另行承接）
 目标项目：QED-Tracker（A-5 跨项目：根仓库 REQ 由用户执行）
 评审方：用户
-关联 Tracker：QED-072-A（2026-11-18 解散，A-5/A-6 由 QED-086 承接，本计划继续作承载体）；来源 [QED-072 归档](../history/baselines/2026-09-28-bailian-retire-local-only.md)、
+关联 Tracker：QED-086（本文件为支撑材料，不独立挂台账；原 QED-072-A 已解散，A-5/A-6 由主计划承接）；来源 [QED-072 归档](../history/baselines/2026-09-28-bailian-retire-local-only.md)、
 [QED-074 归档](../history/baselines/2026-09-29-llm-dual-link-prompt-ledger.md)
 关联设计：[论文发现设计](../design/paper-discovery.md)（模型链路边界）、[服务管理设计](../design/service-management.md)（双模式与默认口径）、
 [主线路径设计](../design/main-line-curriculum.md)（教材预填顾问）、[探索管线设计](../design/exploration-pipeline.md)（`max_tokens` 硬下限）
 关联 ADR：[ADR 0009 关闭计划归档](../history/adr/0009-closed-plan-archival.md)
-归档判定：待关闭时按 ADR 0009 做 Retain/Delete 两态判定
+归档判定：随 QED-086 主计划关闭时按 ADR 0009 做 Retain/Delete 两态判定
+
+> 本文件只保存 LLM 链路收尾的窗口、预算与实测证据，不单独承载任务状态；现行任务状态与成功标准以 [QED-086 主计划](2026-09-28-exploration-pipeline-local.md) 和台账为准。
 
 ## 目标与成功标准
 
@@ -46,7 +48,7 @@ todo 的 QED-072-A 任务行；2026-11-18 解散后，未竟两项（A-5/A-6）�
 | A-1 | 书籍契约与主线预填本地实测：`book-query/variants`、`book-confirm/assess`、`mainline-prefill/prefill`（含越界指令抗性）逐契约通过/失败表 | 契约表 + 留痕 `id` 区间 + 回读 URL | 已完成（2026-11-01，留痕 341/342/343/349） |
 | A-2 | 窗口边界实测：逐级放大输入（含 10 篇 × `abstract[:4000]` 真实批量）定位溢出点，确认 16384/19000 真值 | 窗口真值 + 输入上限 | 已完成（2026-11-01：窗口 40960 量级；英文 235k 通过/240k 溢出，中文 70k 通过/80k 溢出；16384/19000 作废） |
 | A-3 | 预算表重设计：以 A-2 真值给出「输入上限 + 输出预算 + 余量 = 窗口」与逐链 `max_tokens`，保留「≥1024」硬下限 | 新预算表（替换 8196 旧表）| 已完成（2026-11-01：入链预算表见过程记录；`≥16384` 放宽仍归 QED-073 Q73-b） |
-| A-4 | `docs/guides/` 本地模型能力与运维说明（优化手段、模型能力、pipeline 设计） | 指南文档 | 已完成（2026-11-01 用户裁决迁入：[guides/local-llm.md](../guides/local-llm.md)，索引与文档守护已同步） |
+| A-4 | `docs/guides/` 本地模型能力与运维说明（优化手段、模型能力、pipeline 设计） | 指南文档 → 设计文档 | 已完成（2026-11-01 迁入 guides/local-llm.md；2026-11-30 用户裁决合并删除，能力包络与预算表并入[探索管线设计](../design/exploration-pipeline.md)，通路/运维归[操作指南](../guides/operations.md)） |
 | A-5 | 根侧 REQ：网关 `task/step` 透传 + registry `context` 参数与窗口口径对齐（原 QED-072 W-7 / QED-074 W-5 合并） | 根仓 REQ 文本，交用户执行 | 已完成（2026-11-01：文本已出 R1~R4，待用户执行） |
 | A-6 | 双链路同 payload 双跑：`scripts/` 人工脚本 + 一次真实双跑报告（契约一次通过率 / repair 次数 / 耗时 / 正文规模 / 判定一致性；默认测试不参与） | 脚本 + 报告（附留痕 `id` 区间） | 本地半程已完成（2026-11-01：3/3 通过、留痕 356~358）；API 半程**阻塞**于 P-3（免费额度耗尽） |
 | A-7 | `Bailian*` 类与文件名中性化改名（Q72-c / Q74-c）：类名、文件、测试文件名与文档同步面 | 改名清单 + 落地 | 已完成（2026-11-01 用户裁决全量改名：文件 2 移、类 3 改、引用与当前文档同步；门禁 799 passed） |
@@ -151,10 +153,15 @@ todo 的 QED-072-A 任务行；2026-11-18 解散后，未竟两项（A-5/A-6）�
 ### 2026-11-01 A-4 本地模型链路指南（草案 → 正式指南）
 
 首版按[文档治理规范](../standards/doc-governance.md)「`guides/` 由人类判断是否更新」先落草案；
-2026-11-01 用户裁决「迁入新文件」后落为 [本地模型链路指南](../guides/local-llm.md)，并在
+2026-11-01 用户裁决「迁入新文件」后落为 `guides/local-llm.md`（2026-11-30 已合并删除，去向见本节开头），并在
 [指南索引](../guides/index.md)登记、`tests/test_documentation.py` 的 `REQUIRED_CURRENT_DOCS` 加行。
+**2026-11-30 合并删除**：该指南已按用户裁决合并——§2/A-2 能力包络与 §3/A-3 逐链预算移入
+[探索管线设计](../design/exploration-pipeline.md)「模型调用预算与能力包络」节（设计事实源），
+§1 通路与 §4 运维动作由[操作指南](../guides/operations.md)覆盖，§5 治理约束本就在
+[AGENTS.md](../../AGENTS.md) 强制约束中；文件与索引条目同步删除。本节保留迁移差异作为沿革，
+口径以合并后的设计/指南正文为准。
 
-**迁移差异**（以指南正文为准，本节只记取舍）：
+**迁移差异**（以当时的指南正文为准，仅作沿革）：
 
 | 草案节 | 正式指南 | 增补/调整 |
 | --- | --- | --- |
@@ -264,7 +271,7 @@ A-6 的 API 半程同样阻塞：`scripts/qed072a_dual_chain.py --chains both --
 `main_line/advisor.py`、`llm_client.py`、`prompt_lab/advisor_templates.py`、`scripts/qed072a_dual_chain.py`、
 `tests/test_book_llm_advisor.py`、`tests/test_paper_application.py`、`tests/test_prompt_template_ids.py`、
 `AGENTS.md` 任务路由表、`code-map.md`（含 `tests/test_bailian_advisor.py` 清单行与两处「类名沿用」措辞）、
-`system-overview.md`、`paper-discovery.md`、`service-management.md`、`download-pipeline.md`。
+`overview.md`、`paper-discovery.md`、`service-management.md`、`download-pipeline.md`。
 
 **验证**：`grep -rn "Bailian\|bailian\|百炼" src tests scripts AGENTS.md docs/architecture docs/design`
 仅剩 `tests/test_documentation.py` 的历史归档白名单路径（有意保留）；`ruff check src tests scripts`
@@ -299,10 +306,11 @@ A-1~A-4、A-7、A-8 已交付项留本计划作证据；未竟两项遗留由 **
 | A-5 | 根侧 REQ R1~R4（`task/step` 归因、`context_tokens` 可见、MEDIUMTEXT 迁移＝BUG-008、`trace_written=false`），文本已出待用户执行 | QED-086「8900 联调优化清单」前置项 P-16；REQ 正文以本计划 A-5 节为准 |
 | A-6 | 双链路同 payload 双跑 API 半程（阻塞于 P-3 账号免费额度耗尽 403） | 同上 P-17；恢复后先复跑 A-8 探针，再跑 `scripts/qed072a_dual_chain.py --chains both --allow-api` |
 
-本计划不归档：A-5 REQ 文本、A-2 窗口真值与 A-3 预算表仍是 QED-086 联调与 [guides/local-llm.md](../guides/local-llm.md)
-的事实源。遗留全部交付后再按 ADR 0009 做 Retain/Delete 判定（预期 Retain）。
+本计划不归档：A-5 REQ 文本、A-2 窗口真值与 A-3 预算表仍是 QED-086 联调的事实源；
+其中窗口真值与预算表自 2026-11-30 起由 [探索管线设计](../design/exploration-pipeline.md)
+「模型调用预算与能力包络」节承载。遗留全部交付后再按 ADR 0009 做 Retain/Delete 判定（预期 Retain）。
 
 ## 关闭与归档
 
 关闭时按 `qed-closeout`：todo 移 `completed.md`、本计划按 ADR 0009 做 Retain/Delete 判定
-（预期 Retain：窗口真值与预算表是 `guides/` 的事实源）。
+（预期 Retain：窗口真值与预算表是 `design/` 的事实源）。

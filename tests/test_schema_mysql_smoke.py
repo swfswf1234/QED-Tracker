@@ -51,23 +51,23 @@ pytestmark = pytest.mark.skipif(
 
 DOMAIN_COLUMNS = {
     "domain_id", "name", "description", "level", "scope", "exploration_stage",
-    "classic_tracks", "stages", "path_results", "explore_pending",
+    "classic_tracks", "stages", "path_results", "explore_pending", "meta",
     "created_by", "updated_by", "created_at", "updated_at",
 }
 COURSE_COLUMNS = {
     "course_id", "domain_id", "sort_order", "name", "aliases", "track", "stage",
-    "prerequisites", "related_targets", "description", "exploration_stage", "explore_pending",
+    "prerequisites", "related_targets", "description", "exploration_stage", "explore_pending", "meta",
     "created_by", "updated_by", "created_at", "updated_at",
 }
 KNOWLEDGE_COLUMNS = {
     "knowledge_id", "course_id", "kind", "set_no", "name", "position", "intro",
     "textbook_ref", "exercise_ref", "parallel_ref", "status", "confirmed_at",
-    "notes", "created_at", "updated_at",
+    "notes", "meta", "created_at", "updated_at",
 }
 BOOK_COLUMNS = {
     "book_id", "title", "original_title", "part", "authors", "publisher", "edition",
-    "year", "language", "roles", "kind", "status", "retire_reason", "holding", "file_path",
-    "priority", "notes", "domain_id", "course_id", "created_at", "updated_at",
+    "year", "language", "roles", "kind", "status", "download_state", "retire_reason", "holding", "file_path",
+    "priority", "notes", "meta", "domain_id", "course_id", "created_at", "updated_at",
     "sha256", "size_bytes", "page_count",
 }
 SOURCE_COLUMNS = {
@@ -79,9 +79,7 @@ TASK_COLUMNS = {
     "created_at", "updated_at",
 }
 SELECTION_COLUMNS = {
-    "selection_id", "schema_version", "status", "created_at", "profile", "temporary_goal",
-    "allowed_categories", "search_plan", "search_failures", "excluded_existing",
-    "candidates", "assessments", "recommendations", "model", "downloads", "error",
+    "selection_id", "schema_version", "status", "created_at", "updated_at", "payload",
 }
 
 

@@ -374,7 +374,7 @@ _DOMAIN_PROMPT = PromptTemplate(
 )
 
 
-# ---------------- step2：核心课程 + 层级 + 先修（courses@v8，并入原 path@v5） ----------------
+# ---------------- step2：核心课程 + 层级 + 先修（courses@v9） ----------------
 
 
 def _validate_courses(value: object) -> dict[str, Any]:

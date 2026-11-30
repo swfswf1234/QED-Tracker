@@ -1,12 +1,28 @@
+<!-- HIST-SUMMARY
+任务ID：ADR 0011
+主题：0011-artifact-placement-hygiene
+结论：Archived
+关闭日期：2026-09-30
+承接文档：存储与临时目录规范 D-1～D-4；D-5 已由 QED-075 W-6 完成
+-->
+
 # ADR 0011：仓库产物三类落位（logs / tmp / QED_DATA_ROOT）
 
-状态：Accepted
+状态：Absorbed
 日期：2026-09-30
-最后更新：2026-09-30
+最后更新：2026-11-28
 领域：工程治理
 决策阶段：v1.0
 取代：—
 被取代：—
+承接落点：[存储与临时目录规范](../../standards/storage-conventions.md) D-1～D-4；D-5 已由 QED-075 W-6 完成
+承接日期：2026-11-28
+
+## 承接说明（2026-11-28）
+
+D-1～D-4 已完整落入[存储与临时目录规范](../../standards/storage-conventions.md)，D-5 已由 QED-075 W-6
+完成。本 ADR 转为 `Absorbed` 并移入历史目录，以下决定正文保留原裁决理由；后续落位规则演进以存储规范
+为维护正本，不再回改本 ADR 的规范性内容。
 
 ## 背景
 
@@ -42,8 +58,9 @@
 
 ## 关联
 
-- [本地开发环境](../standards/local-dev.md)「开发产物落位」节（本决定的可执行规则，不复制理由）
-- [服务管理设计](../design/service-management.md)「运行事实」节（`logs/` 专用口径）
-- [文档治理规范](../standards/doc-governance.md)（plans/ 保存计划事实、tmp/ 不充当证据库的边界依据）
+- [存储与临时目录规范](../../standards/storage-conventions.md)（本决定 D-1～D-4 的现行正本）
+- [本地开发环境](../../guides/local-dev.md)（本机环境与常见误判）
+- [服务管理设计](../../design/service-management.md)「运行事实」节（`logs/` 专用口径）
+- [文档治理规范](../../standards/doc-governance.md)（plans/ 保存计划事实、tmp/ 不充当证据库的边界依据）
 - 根仓库 `docs/design/dataset-conventions.md`（`QED_DATA_ROOT` 分桶与 raw 纪律，只链接不复制）
 - [QED-075 治理轮计划](../history/baselines/2026-09-30-todo-governance-round.md)（W-5 承接本 ADR，W-6 承接 D-5）

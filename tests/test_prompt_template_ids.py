@@ -163,6 +163,32 @@ def test_no_orphan_template_id_outside_registry() -> None:
     assert not undocumented, f"未登记且未豁免的模板编号（新调用点必须注册进 templates.py）：{undocumented}"
 
 
+def test_domain_pipeline_executes_registered_v9_templates() -> None:
+    """真实 DomainPipeline 的领域两步必须执行注册表中的 v9 模板。"""
+    from qed_tracker.prompt_lab.pipeline import DomainPipeline
+
+    class ProbePipeline(DomainPipeline):
+        def _run(self, template, payload, context):
+            self.step_calls.append({"step": template.step, "template_id": template.template_id})
+            if template.step == "domain":
+                return {
+                    "name_check": {"valid": True, "suggested_name": ""},
+                    "description": "领域描述", "level": "本科", "classic_tracks": [],
+                    "entry_requirements": [],
+                }
+            return {"courses": [], "notes": ""}
+
+    pipeline = ProbePipeline(api_key="k", engine=None)
+    report = pipeline.explore("测试领域")
+    registered = {item["id"] for item in templates_mod.list_templates()}
+    executed = [call["template_id"] for call in pipeline.step_calls]
+    assert executed == ["domain-explore/domain@v9", "domain-explore/courses@v9"]
+    assert set(executed) <= registered
+    assert set(report) == {"domain", "courses", "path"}
+    api_contract = Path(__file__).parents[1] / "docs/architecture/api-contracts.md"
+    assert "courses@v8" not in api_contract.read_text(encoding="utf-8")
+
+
 def test_registry_inventory_is_pinned() -> None:
     """注册表条目清单变化必须显式改动本断言（防止悄悄漏登记）。"""
     assert sorted(item["id"] for item in templates_mod.list_templates()) == [

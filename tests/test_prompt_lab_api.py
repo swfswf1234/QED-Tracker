@@ -16,7 +16,27 @@ from fastapi.testclient import TestClient
 
 from qed_tracker.api import main as api_main
 from qed_tracker.config import load_settings
-from qed_tracker.prompt_lab.pipeline import NameConfirmationRequired, PipelineError
+from qed_tracker.prompt_lab.pipeline import DomainPipeline, NameConfirmationRequired, PipelineError
+
+
+def _assert_domain_dry_run_shape(body: dict) -> None:
+    """校验领域 dry-run 的精确响应形状与状态字段，供变异探针复用。"""
+    assert body["dry_run"] is True
+    assert isinstance(body["confirmation_required"], bool)
+    assert isinstance(body["retrieval"], dict)
+    assert body["retrieval"]["status"] in {
+        "disabled", "ok", "partial", "no_evidence", "unavailable",
+    }
+    if body["confirmation_required"]:
+        assert set(body) == {"dry_run", "confirmation_required", "name_check", "retrieval"}
+        assert isinstance(body["name_check"], dict)
+    else:
+        assert set(body) == {"dry_run", "confirmation_required", "report", "calls", "retrieval"}
+        assert set(body["report"]) == {"domain", "courses", "path"}
+        assert isinstance(body["calls"], list)
+        for call in body["calls"]:
+            assert set(call) == {"step", "template_id", "duration_ms"}
+
 
 
 class FakePipeline:
@@ -28,7 +48,7 @@ class FakePipeline:
         self.kwargs = kwargs
         self.step_calls = [
             {"step": "domain", "template_id": "domain-explore/domain@v9", "duration_ms": 5},
-            {"step": "courses", "template_id": "domain-explore/courses@v8", "duration_ms": 6},
+            {"step": "courses", "template_id": "domain-explore/courses@v9", "duration_ms": 6},
         ]
         self.last_call: dict = {}
         self.retrieval = {"status": "disabled", "sources": [], "reasons": [], "injected_chars": 0}
@@ -80,10 +100,13 @@ def test_dry_run_returns_report_step_calls_and_closes(client) -> None:
     )
     assert response.status_code == 200
     body = response.json()
+    _assert_domain_dry_run_shape(body)
     assert body["dry_run"] is True
     assert body["confirmation_required"] is False
     assert body["report"]["domain"]["final_name"] == "高等数学"
-    assert [c["template_id"] for c in body["calls"]][0] == "domain-explore/domain@v9"
+    assert [c["template_id"] for c in body["calls"]] == [
+        "domain-explore/domain@v9", "domain-explore/courses@v9",
+    ]
     instance = FakePipeline.last_instance
     assert instance is not None
     assert instance.kwargs["api_key"] == "k"
@@ -95,6 +118,75 @@ def test_dry_run_returns_report_step_calls_and_closes(client) -> None:
     assert getattr(instance, "closed", False)
     assert body["retrieval"]["status"] == "disabled"
     assert instance.kwargs["retrieval_client_factory"] is None
+
+
+def test_real_domain_dry_run_has_no_business_or_file_side_effects(tmp_path, monkeypatch) -> None:
+    """真实 DomainPipeline dry-run 不建任务、不写业务表、不落探索 JSON。"""
+    from sqlalchemy import create_engine, func, select
+    from sqlalchemy.orm import sessionmaker
+
+    from qed_tracker.db.engine import utc_now
+    from qed_tracker.db.knowledge_repository import KnowledgeRepository
+    from qed_tracker.db.models import Base, QedDomain
+
+    class RealPipeline(DomainPipeline):
+        def _run(self, template, payload, context):
+            self.step_calls.append({"step": template.step, "template_id": template.template_id, "duration_ms": 1})
+            if template.step == "domain":
+                return {"name_check": {"valid": True}, "description": "d", "level": "本科",
+                        "classic_tracks": [], "entry_requirements": []}
+            return {"courses": [], "notes": ""}
+
+    data_root = tmp_path / "data"
+    data_root.mkdir()
+    engine = create_engine(f"sqlite:///{tmp_path / 'side-effects.db'}")
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(bind=engine, expire_on_commit=False)
+    now = utc_now()
+    with factory() as session:
+        session.add(QedDomain(domain_id="math", name="数学", description="d", stages=["基础"],
+                              created_at=now, updated_at=now))
+        session.commit()
+
+    def table_counts() -> dict[str, int]:
+        with factory() as session:
+            return {table.name: session.scalar(select(func.count()).select_from(table))
+                    for table in Base.metadata.sorted_tables}
+
+    monkeypatch.setattr(api_main, "llm_api_key", lambda: "k")
+    monkeypatch.setattr(api_main, "DomainPipeline", RealPipeline)
+    repo = KnowledgeRepository(lambda: factory())
+    app = api_main.create_app(
+        replace(load_settings(data_root=data_root), db_password=""), knowledge_repository=repo,
+    )
+    before_counts = table_counts()
+    before_files = sorted(path.relative_to(data_root).as_posix() for path in data_root.rglob("*"))
+    with TestClient(app) as test_client:
+        response = test_client.post("/api/v1/prompt-explores/dry-run", json={"domain_name": "数学"})
+    assert response.status_code == 200
+    _assert_domain_dry_run_shape(response.json())
+    assert table_counts() == before_counts
+    assert sorted(path.relative_to(data_root).as_posix() for path in data_root.rglob("*")) == before_files
+    engine.dispose()
+
+
+def test_domain_dry_run_shape_guard_rejects_mutations(client) -> None:
+    """探针自测：形状守护必须拒绝漏字段、非布尔状态和非法回执状态。"""
+    valid = {
+        "dry_run": True, "confirmation_required": False,
+        "report": {"domain": {}, "courses": [], "path": {}}, "calls": [],
+        "retrieval": {"status": "disabled"},
+    }
+    _assert_domain_dry_run_shape(valid)
+    for mutate in (
+        lambda body: body.pop("report"),
+        lambda body: body.update(dry_run="true"),
+        lambda body: body["retrieval"].update(status="unknown"),
+    ):
+        body = {**valid, "report": dict(valid["report"]), "retrieval": dict(valid["retrieval"])}
+        mutate(body)
+        with pytest.raises(AssertionError):
+            _assert_domain_dry_run_shape(body)
 
 
 def test_dry_run_injects_retrieval_factory_and_returns_receipt(tmp_path, monkeypatch) -> None:
@@ -141,7 +233,7 @@ def test_dry_run_returns_confirmation_marker_when_name_needs_review(tmp_path, mo
         response = test_client.post("/api/v1/prompt-explores/dry-run", json={"domain_name": "高凳数学"})
     assert response.status_code == 200
     body = response.json()
-    assert body["dry_run"] is True
+    _assert_domain_dry_run_shape(body)
     assert body["confirmation_required"] is True
     assert body["name_check"]["suggested_name"] == "高等数学"
     assert body["retrieval"]["status"] == "ok"
@@ -232,7 +324,7 @@ class FakeCoursePipeline:
     def __init__(self, **kwargs):
         self.kwargs = kwargs
         self.step_calls = [
-            {"step": "tutorials", "template_id": "course-explore/tutorials@v1", "duration_ms": 9},
+            {"step": "tutorials", "template_id": "course-explore/tutorials@v5", "duration_ms": 9},
         ]
         self.last_call: dict = {}
         FakeCoursePipeline.last_instance = self
@@ -248,16 +340,33 @@ class FakeCoursePipeline:
             raise PipelineError("mode=text 必须提供非空 ref_text", code="INVALID_PARAMS")
         return {
             "course": course,
-            "tutorials": [{
-                "proposal_id": "pp_abc123", "set_no": "1",
-                "set_name": "菲赫金哥尔茨《微积分学教程》+ 吉米多维奇习题集",
-                "textbook": {"title": "微积分学教程", "original_title": "", "roles": ["textbook"],
-                             "position": "comprehensive", "intro": "苏版经典三卷本，中文翻译成熟，" * 8},
-                "exercise": {"title": "吉米多维奇数学分析习题集", "original_title": "",
-                             "roles": ["exercises"], "position": "comprehensive",
-                             "intro": "题量巨大的经典习题集，配套解答齐全，" * 8},
-                "reason": "苏版经典，与国内大纲最接近",
-            }],
+            "tutorials": [
+                {
+                    "set_no": "1", "name": "教程1：菲赫金哥尔茨《微积分学教程》",
+                    "position": "comprehensive", "intro": "苏版经典三卷本，中文翻译成熟，适合系统学习微积分。" * 5,
+                    "textbook_ref": [{"line_id": "T1-B1"}], "exercise_ref": [{"line_id": "T1-E1"}],
+                    "parallel_ref": None, "proposal_id": "pp_abc123",
+                },
+                {
+                    "set_no": "2", "name": "教程2：Rudin《数学分析原理》",
+                    "position": "beginner", "intro": "以严谨证明建立分析学基础，适合作为主教材。" * 6,
+                    "textbook_ref": [{"line_id": "T2-B1"}], "exercise_ref": None,
+                    "parallel_ref": None, "proposal_id": "pp_def456",
+                },
+            ],
+            "evidence": {
+                "nominated_tutorials": 2, "nominated_books": 3, "rounds": 1,
+                "shape": {"sufficient": True, "missing_tiers": [], "missing_roles": [], "soft_gaps": []},
+                "verified": [
+                    {"line_id": "T1-B1", "tutorial_no": "1", "roles": ["textbook"], "tier": "comprehensive",
+                     "title": "微积分学教程", "language": "zh", "authors": [{"name": "菲赫金哥尔茨", "role": "author"}]},
+                    {"line_id": "T1-E1", "tutorial_no": "1", "roles": ["exercises"], "tier": "comprehensive",
+                     "title": "吉米多维奇数学分析习题集", "language": "zh", "authors": [{"name": "吉米多维奇", "role": "author"}]},
+                    {"line_id": "T2-B1", "tutorial_no": "2", "roles": ["textbook"], "tier": "introductory",
+                     "title": "数学分析原理", "language": "en", "authors": [{"name": "Rudin", "role": "author"}]},
+                ],
+                "missing": [], "provider_calls": [],
+            },
         }
 
     def close(self):
@@ -303,13 +412,22 @@ def test_course_dry_run_returns_report_and_calls(course_client) -> None:
     )
     assert response.status_code == 200
     body = response.json()
+    assert set(body) == {"dry_run", "report", "calls"}
     assert body["dry_run"] is True
+    assert set(body["report"]) == {"course", "tutorials", "evidence"}
     assert body["report"]["course"]["course_id"] == "01_math_analysis"
     assert body["report"]["course"]["name"] == "数学分析"
+    from qed_tracker.prompt_lab.templates import get_template
+    validated = get_template("course-explore", "tutorials").validate_for(
+        {"pool": body["report"]["evidence"]["verified"]}
+    )({"tutorials": body["report"]["tutorials"]})
+    assert {item["set_no"] for item in validated["tutorials"]} == {"1", "2"}
     tutorial = body["report"]["tutorials"][0]
+    assert set(tutorial) == {"set_no", "name", "position", "intro", "textbook_ref",
+                             "exercise_ref", "parallel_ref", "proposal_id"}
     assert tutorial["proposal_id"].startswith("pp_")
-    assert tutorial["textbook"]["title"] == "微积分学教程"
-    assert body["calls"][0]["template_id"] == "course-explore/tutorials@v1"
+    assert tutorial["textbook_ref"] == [{"line_id": "T1-B1"}]
+    assert body["calls"][0]["template_id"] == "course-explore/tutorials@v5"
     instance = FakeCoursePipeline.last_instance
     assert instance is not None
     assert instance.last_call["course"]["description"] == "分析学地基"

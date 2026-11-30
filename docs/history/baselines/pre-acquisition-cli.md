@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：—
+主题：pre-acquisition-cli
+结论：Historical
+关闭日期：2026-07-30
+承接文档：—
+-->
+
 # 聚焦 PDF 获取之前的系统基线
 
 状态：Historical

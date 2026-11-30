@@ -1,7 +1,7 @@
 # 历史索引
 
 状态：Historical
-最后更新：2026-11-01
+最后更新：2026-11-28
 
 本目录只保存无法由当前代码和文档替代的历史基线。内容中的路径、命令、库存和状态可能已经失效，不得作为当前操作或实现依据。
 
@@ -48,10 +48,11 @@
 
 - [ADR 0002](adr/0002-version-cleanup-governance.md)：版本末期文档整理长效机制 → doc-governance「版本末期文档整理」节。
 - [ADR 0003](adr/0003-pending-design-location.md)：待评审设计的目录流转 → doc-governance 分类表与生命周期。
-- [ADR 0004](adr/0004-standards-governance-alignment.md)：规范体系对齐根仓库治理模式 → standards/ 五文（产物即落点）。
+- [ADR 0004](adr/0004-standards-governance-alignment.md)：规范体系对齐根仓库治理模式 → 原 standards/ 五文；2026-11-28 收敛为 6＋index（[ADR 0013](../adr/0013-governance-standards-and-trackers-convergence.md)）。
 - [ADR 0005](adr/0005-shared-tables-doc-location.md)：共享表文档迁入 architecture/ → database-shared-tables.md + 跨项目协作规范。
 - [ADR 0007](adr/0007-database-docs-split-by-table-family.md)：数据库设计文档按表族拆分（Superseded，2026-10-17 被 [ADR 0012](../adr/0012-database-design-doc-consolidation.md) 取代）→ 原两文合并入 [数据库设计](../architecture/database-design.md) 并归档 history/。
 - [ADR 0008](adr/0008-design-doc-scope-reshuffle.md)：设计文档域职责重划 → design/index.md 职责登记处。
 - [ADR 0009](adr/0009-closed-plan-archival.md)：关闭计划默认归档 → doc-governance「归档与删除」两态判定。
+- [ADR 0011](adr/0011-artifact-placement-hygiene.md)：仓库产物三类落位 → [storage-conventions](../standards/storage-conventions.md) D-1～D-4；D-5 已由 QED-075 W-6 完成。
 
 逐日工作记录、旧 tracker 和被当前设计完整承接的文档不再复制归档，可从 Git 历史恢复。当前事实入口是[文档索引](../index.md)。

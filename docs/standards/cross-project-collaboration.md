@@ -2,9 +2,9 @@
 
 状态：Current
 确认状态：已确认
-最后更新：2026-09-21
+最后更新：2026-11-28
 治理对象：与 QED-Engine 根仓库（及 Axiom-Flow）的需求承接、评审、执行、验收回执与跨项目诊断纪律
-依据：QED-Engine 根仓库 `docs/standards/cross-project-collaboration.md` 上游约定，适配需求接收方视角（[ADR 0004](../history/adr/0004-standards-governance-alignment.md)）
+依据：QED-Engine 根仓库 `docs/standards/cross-project-collaboration.md` 上游约定，适配需求接收方视角（[ADR 0004](../history/adr/0004-standards-governance-alignment.md)）；现行边界见根 [ADR 0035](../../../docs/adr/0035-unified-sixteen-table-database-design.md) 与 [ADR 0040](../../../docs/adr/0040-standards-boundary-guides-and-subproject-git.md)
 关联测试：无（流程治理，事实以双方 todo 与 Git 历史为准）
 
 ## 目的与边界
@@ -43,15 +43,14 @@ Axiom-Flow 消费面或根仓库前端联调的改动。纯本仓库内改动不
 
 #### 本仓库 git 边界
 
-- 本仓库的提交由用户明确要求后执行；未获明确要求不提交 git（与 AGENTS.md 完成门禁一致）。
-- 根仓库 agent 在本仓库工作区的合法动作仅限：读取、创建/修改本仓库文档（plans/todo/指南）、
-  **不产生代码改动、不执行本仓库 git 提交与推送**；误产生的代码改动由其在本仓库 todo 登记
-  移交，本仓库审阅后自行处理。
+- 本仓库的提交由用户明确要求后执行；未获明确要求不提交、不推送。
+- 根仓库 agent 与 subagent 默认仅可读取本仓库、创建/修改文档，不产生代码改动；用户明确委派根侧执行且根承载计划已记录授权后，可在委派范围内修改本仓库源码、测试与配置（文档默认可写）（根 ADR 0043）。本仓库任何 git 命令仍绝对禁止，包括只读 `status`/`log`/`diff`/`show`/`branch`，也不得以逐个授权豁免。
+- 误产生的代码改动由其在本仓库 todo 登记移交，由本仓库会话审阅后处理。
 
 #### subagent 派发合规
 
-根仓库派发任务前先核对任务归属：属本仓库代码任务则必须走登记请求流程，不得绕过本仓库
-todo 与计划直接派发写码。
+根仓库派发任务前先核对任务归属与授权：默认代码任务只登记请求与文档，由本仓库会话按已评审计划实施；
+用户明确委派根侧执行且根承载计划已记录授权时，可在委派范围内派发写码 subagent，并告知其本仓库 git 仍绝对禁止。
 
 #### 跨项目诊断纪律
 
@@ -65,7 +64,7 @@ todo 与计划直接派发写码。
 | 2 | 服务日志实际记录 | 查看相关时间窗口的 HTTP 状态码与错误体 | 凭错误描述推断日志内容 |
 | 3 | 配置实际生效值 | 核查 `.env` / 环境变量 / 配置文件实际值与传播链路 | 假设对方配置与自己不同或已过时 |
 
-**禁止无证据归因**：todo 证据列与跨项目回复必须包含实际日志片段、代码行号或配置值；
+**禁止无证据归因**：任务主计划的过程与证据节及跨项目回复必须包含实际日志片段、代码行号或配置值；
 不得以「疑似」「可能」「估计」作为唯一依据。排查后仍无法确诊时，标注「待对方协助排查」
 并附已排查证据。
 
@@ -75,11 +74,10 @@ todo 与计划直接派发写码。
 ## 执行与门禁
 
 - 涉及共享表（`qed_*`）写权限、端口或根 `.env` 变量的改动，先核对根仓库
-  `docs/design/` 契约文档、根仓 `QED-Engine/docs/architecture/database-design.md` 读写矩阵与本仓
-  [数据库设计](../architecture/database-design.md) 六章交互契约（`qed_*` 形状正本归根仓、本仓受托
-  建表并镜像，`qt_*` 正本归本仓；见 [ADR 0012](../adr/0012-database-design-doc-consolidation.md)），
-  不得单方面变更跨项目契约；
-  契约变化由需求方发起并经用户裁决。
+  `docs/design/` 契约文档与 `docs/architecture/database-design.md`。根 ADR 0035 已把
+  16 张表的列级设计正本统一到根仓库数据库总纲；本仓
+  [数据库设计](../architecture/database-design.md) 只承载受托建表、自愈、红线迁移与交互实现镜像，
+  不得单方面变更跨项目契约；契约变化由需求方发起并经用户裁决。
 - 请求被拒或改期时，本仓库 todo 条目标注原因并保持与根仓库登记一致。
 - 回执要素（提交号、门禁输出、联调结果）齐全后方可视为跨项目任务关闭。
 

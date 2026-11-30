@@ -1,15 +1,10 @@
-"""MySQL qed_*/qt_* 登记表（qed 库）的 ORM 模型与状态枚举。
+"""MySQL qed_*/qt_* 登记表的 ORM 模型与状态枚举。
 
-共享表（qed_*）：qed_domain / qed_course，所有权归 QED-Engine，QED-Tracker 受托物理建表
-（形状跟随根仓定档 DDL，QED-076）；私有表（qt_*）：qt_knowledge（一套教程/一组延展资料归类）
-→ qt_books（资源库：域级资源库，书本/论文/博客/网页共表，kind 区分）→ qt_sources（渠道尝试）。
-旧三表模型（qt_selections/qt_downloads）已随 QED-031 退役；qt_selections 后经 REQ-032 重建为
-报告表，并于 QED-076 精简（实体列 + payload JSON）。
-qt_explore_runs / qt_prompt_runs 已随共享表重构（2026-08-27）退役。
+共享表 qed_domain / qed_course 由 QED-Engine 所有，QED-Tracker 受托物理建表。
+私有表包括 qt_knowledge（教程与延展资料）、qt_books（资源选用与持有）、
+qt_sources（渠道尝试）、qt_tasks（后台任务）与 qt_selections（选择报告快照）。
 
-DDL 文档事实源：docs/architecture/database-design.md（qt_* 正本 + qed_domain/qed_course 受托建表面；ADR 0012 合并原按表族拆分两文）。
-表/列中文注释事实源：本模型 `comment=`（建表即带，ensure_schema 自愈后注释随模型；
-v0.1 起弃用 migrations/data/table_comments.json，ADR 0006）。
+DDL 正本：docs/architecture/database-design.md。表/列中文注释正本为本模型 comment=。
 """
 
 from __future__ import annotations
@@ -40,7 +35,7 @@ class KnowledgeStatus(StrEnum):
 
 
 class BookStatus(StrEnum):
-    """qt_books 选用状态（四态，QED-076 拆列后仅承载选用维度）。"""
+    """qt_books 选用状态（四态，仅承载选用维度）。"""
 
     CANDIDATE = "candidate"
     DECIDED = "decided"
@@ -49,7 +44,7 @@ class BookStatus(StrEnum):
 
 
 class BookDownloadState(StrEnum):
-    """qt_books 下载生命周期（QED-076 拆列：与选用状态正交，仅 status=decided 可操作）。"""
+    """qt_books 下载生命周期（与选用状态正交，仅 status=decided 可操作）。"""
 
     NONE = "none"
     DOWNLOADING = "downloading"
@@ -59,7 +54,7 @@ class BookDownloadState(StrEnum):
 
 
 class BookKind(StrEnum):
-    """qt_books 资源类别（QED-076 由「书目类别」升「资源类别」）：book=书本；paper=发现论文；
+    """qt_books 资源类别（开放式）：book=书本；paper=发现论文；
     blog=博客；webpage=网页。开放式枚举，后续资源类型可续增。
 
     与 roles（textbook/exercises/solutions）正交。
@@ -90,8 +85,8 @@ class QedDomain(Base):
     classic_tracks: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list, comment="课程方向")
     stages: Mapped[list[str]] = mapped_column(JSON, nullable=False, comment="学习阶段顺序")
     path_results: Mapped[dict | None] = mapped_column(JSON, nullable=True, comment="学习流程")
-    explore_pending: Mapped[dict | None] = mapped_column(JSON, nullable=True, comment="探索待确认载荷（REQ-067-B12）")
-    meta: Mapped[dict | None] = mapped_column(JSON, nullable=True, comment="扩展槽：未定档字段先入本列（只读不筛）；定档后升实体列并清对应键（REQ-118/QED-076）")
+    explore_pending: Mapped[dict | None] = mapped_column(JSON, nullable=True, comment="探索待确认载荷")
+    meta: Mapped[dict | None] = mapped_column(JSON, nullable=True, comment="扩展槽：未定档字段先入本列（只读不筛）；定档后升实体列并清对应键")
     created_by: Mapped[str] = mapped_column(String(16), nullable=False, default="", comment="创建人")
     updated_by: Mapped[str] = mapped_column(String(16), nullable=False, default="", comment="最后更新人")
     created_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False, comment="创建时间")
@@ -126,8 +121,8 @@ class QedCourse(Base):
     related_targets: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list, comment="已验收关联目标")
     description: Mapped[str] = mapped_column(String(1000), nullable=False, default="", comment="课程介绍")
     exploration_stage: Mapped[str] = mapped_column(String(20), nullable=False, default="未开始", comment="流程状态")
-    explore_pending: Mapped[dict | None] = mapped_column(JSON, nullable=True, comment="探索待确认载荷（REQ-067-B12）")
-    meta: Mapped[dict | None] = mapped_column(JSON, nullable=True, comment="扩展槽：未定档字段先入本列（只读不筛）；定档后升实体列并清对应键（REQ-118/QED-076）")
+    explore_pending: Mapped[dict | None] = mapped_column(JSON, nullable=True, comment="探索待确认载荷")
+    meta: Mapped[dict | None] = mapped_column(JSON, nullable=True, comment="扩展槽：未定档字段先入本列（只读不筛）；定档后升实体列并清对应键")
     created_by: Mapped[str] = mapped_column(String(16), nullable=False, default="", comment="创建人")
     updated_by: Mapped[str] = mapped_column(String(16), nullable=False, default="", comment="最后更新人")
     created_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False, comment="创建时间")
@@ -153,7 +148,7 @@ class QtKnowledge(Base):
     )
 
     knowledge_id: Mapped[str] = mapped_column(String(32), primary_key=True, comment="教程标识（主键）：kt-{课程缩写}-{set_no}，服务端生成")
-    course_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True, comment="所属课程标识（对齐 qed_course.course_id 宽度，QED-076）")
+    course_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True, comment="所属课程标识（宽度对齐 qed_course.course_id）")
     kind: Mapped[str] = mapped_column(
         String(24), nullable=False, comment="教程类型：tutorial=一套教程；other_material=课程延展资料归类"
     )
@@ -179,7 +174,7 @@ class QtKnowledge(Base):
     )
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(), nullable=True, comment="人工定稿时间")
     notes: Mapped[str | None] = mapped_column(Text(), nullable=True, comment="审阅备注或退役说明（人读散文）")
-    meta: Mapped[dict | None] = mapped_column(JSON, nullable=True, comment="扩展槽：未定档调试/优化字段先入本列（只读不筛）；定档后升实体列并清对应键（REQ-118/QED-076，机读）")
+    meta: Mapped[dict | None] = mapped_column(JSON, nullable=True, comment="扩展槽：未定档调试/优化字段先入本列（只读不筛）；定档后升实体列并清对应键（机读）")
     created_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False, comment="创建时间")
     updated_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False, comment="最后更新时间")
 
@@ -198,14 +193,14 @@ class QtBook(Base):
 
     __tablename__ = "qt_books"
     __table_args__ = (
-        # D17（QED-071 B 轮）：sha256 为普通索引——岛旧语义「多书共用一内容」是 N:1，
-        # 唯一键会让第二本同内容书登记被拒；去重查询按 created_at 取首行。
+        # sha256 为普通索引：同内容多书为 N:1，唯一键会拒绝第二本同内容书；
+        # 去重查询按 created_at 取首行。
         Index("ix_qt_books_sha256", "sha256"),
         {"mysql_engine": "InnoDB", "mysql_charset": "utf8mb4",
          "comment": "资源库表：域级资源库，登记一个资源（书本/论文/博客/网页，kind 区分）的选用状态与持有状态，承载补书优先级；下载执行由 qt_sources 承载"},
     )
 
-    book_id: Mapped[str] = mapped_column(String(32), primary_key=True, comment="资源标识（主键）：{课程缩写}-b{NN}，服务端生成")
+    book_id: Mapped[str] = mapped_column(String(100), primary_key=True, comment="资源标识（主键）：{课程缩写}-b{NN}，服务端生成")
     title: Mapped[str] = mapped_column(String(256), nullable=False, comment="资源名称（真实名称，支持 zh/en）")
     original_title: Mapped[str | None] = mapped_column(
         String(256), nullable=True,
@@ -226,7 +221,7 @@ class QtBook(Base):
     )
     kind: Mapped[str] = mapped_column(
         String(16), nullable=False, default=BookKind.BOOK.value,
-        index=True, comment="资源类别（开放式）：book=书本；paper=发现论文（QED-068 书本化采纳）；blog=博客；webpage=网页（QED-076）",
+        index=True, comment="资源类别（开放式）：book=书本；paper=发现论文；blog=博客；webpage=网页",
     )
     status: Mapped[str] = mapped_column(
         String(24), nullable=False, default=BookStatus.CANDIDATE.value,
@@ -234,7 +229,7 @@ class QtBook(Base):
     )
     download_state: Mapped[str] = mapped_column(
         String(16), nullable=False, default=BookDownloadState.NONE.value,
-        index=True, comment="下载生命周期（QED-076 拆列，与 status 正交，仅 status=decided 可操作）：none/downloading/downloaded/verified/failed",
+        index=True, comment="下载生命周期（与 status 正交，仅 status=decided 可操作）：none/downloading/downloaded/verified/failed",
     )
     retire_reason: Mapped[str] = mapped_column(String(500), nullable=False, default="", comment="退役原因（retired 时必填）")
     holding: Mapped[str] = mapped_column(
@@ -243,21 +238,21 @@ class QtBook(Base):
     )
     file_path: Mapped[str | None] = mapped_column(String(512), nullable=True, comment="PDF 文件路径（数据根相对）")
     sha256: Mapped[str | None] = mapped_column(
-        String(64), nullable=True, comment="文件内容 SHA-256 小写十六进制（B 轮内容身份，QED-071；同内容多书可重复，D17 普通索引）"
+        String(64), nullable=True, comment="文件内容 SHA-256 小写十六进制（同内容多书可重复，普通索引）"
     )
     size_bytes: Mapped[int | None] = mapped_column(
-        BigInteger, nullable=True, comment="文件字节数（B 轮内容身份，QED-071）"
+        BigInteger, nullable=True, comment="文件字节数（内容身份）"
     )
     page_count: Mapped[int | None] = mapped_column(
-        Integer(), nullable=True, comment="PDF 页数（B 轮内容身份；verify 三项比较之一，QED-071）"
+        Integer(), nullable=True, comment="PDF 页数（内容身份；verify 三项比较之一）"
     )
     priority: Mapped[int | None] = mapped_column(Integer(), nullable=True, index=True, comment="补书优先级：0=P0/1=P1/2=P2/NULL")
     notes: Mapped[str | None] = mapped_column(Text(), nullable=True, comment="备注（人读散文）")
-    meta: Mapped[dict | None] = mapped_column(JSON, nullable=True, comment="扩展槽：未定档调试/优化字段先入本列（只读不筛）；定档后升实体列并清对应键（REQ-118/QED-076，机读）")
-    domain_id: Mapped[str] = mapped_column(String(64), nullable=False, default="", index=True, comment="所属领域标识（对齐 qed_domain.domain_id 宽度，QED-076）")
+    meta: Mapped[dict | None] = mapped_column(JSON, nullable=True, comment="扩展槽：未定档调试/优化字段先入本列（只读不筛）；定档后升实体列并清对应键（机读）")
+    domain_id: Mapped[str] = mapped_column(String(64), nullable=False, default="", index=True, comment="所属领域标识（宽度对齐 qed_domain.domain_id）")
     course_id: Mapped[str] = mapped_column(
         String(64), nullable=False, default="",
-        index=True, comment="落位课程标识：空串=领域级（归属见 domain_id）；论文 pick 逐条落位（QED-068 068-6b）",
+        index=True, comment="落位课程标识：空串=领域级（归属见 domain_id）；论文逐条落位",
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False, comment="创建时间")
     updated_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False, comment="最后更新时间")
@@ -310,7 +305,7 @@ class QtSource(Base):
 
 
 class QtTask(Base):
-    """qt_tasks 后台任务（私有，REQ-032）：一行一个后台任务记录，替代 meta/tasks/ JSON 文件。"""
+    """qt_tasks 后台任务（私有）：一行一个后台任务记录。"""
 
     __tablename__ = "qt_tasks"
     __table_args__ = (
@@ -341,7 +336,7 @@ class QtTask(Base):
 
 
 class QtSelection(Base):
-    """qt_selections 论文选择报告（私有，REQ-032；QED-076 精简）：一行一个选择报告。
+    """qt_selections 论文选择报告（私有）：一行一个选择报告。
 
     过度列化收敛：仅保留被 WHERE/排序/契约消费的实体列（selection_id/schema_version/
     status/created_at/updated_at），其余报告快照全部折进单一 `payload` JSON。
@@ -354,18 +349,18 @@ class QtSelection(Base):
         Index("ix_qt_selections_status", "status"),
         Index("ix_qt_selections_created_at", "created_at"),
         {"mysql_engine": "InnoDB", "mysql_charset": "utf8mb4",
-         "comment": "论文选择报告表：一行一个报告，实体列承载索引/排序键，报告快照折进 payload JSON（QED-076 精简）"},
+         "comment": "论文选择报告表：一行一个报告，实体列承载索引/排序键，报告快照折进 payload JSON"},
     )
 
     selection_id: Mapped[str] = mapped_column(String(100), primary_key=True, comment="选择报告标识（主键）")
-    schema_version: Mapped[int] = mapped_column(Integer(), nullable=False, comment="Schema 版本号（3=payload 形态，QED-076）")
+    schema_version: Mapped[int] = mapped_column(Integer(), nullable=False, comment="Schema 版本号（3=payload 形态）")
     status: Mapped[str] = mapped_column(String(24), nullable=False, comment="状态（planning/no_candidates/ranked/no_recommendations/failed）")
     created_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False, comment="创建时间")
     updated_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False, comment="最后更新时间")
     payload: Mapped[dict[str, Any]] = mapped_column(
         JSON, nullable=False, default=dict,
         comment="报告快照：profile/temporary_goal/allowed_categories/search_plan/search_failures/"
-                "excluded_existing/candidates/assessments/recommendations/model/downloads/error（QED-076 折列）",
+                "excluded_existing/candidates/assessments/recommendations/model/downloads/error",
     )
 
     def to_dict(self) -> dict[str, Any]:

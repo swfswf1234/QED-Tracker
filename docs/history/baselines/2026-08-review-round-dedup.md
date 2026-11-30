@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：QED-020
+主题：2026-08-review-round-dedup
+结论：Historical
+关闭日期：2026-09-07
+承接文档：—
+-->
+
 # 人工评审优化：同源去重 + review_note（QED-020）
 
 归档状态：已归档（2026-09-07 自 docs/design/ 移入 history/baselines/）

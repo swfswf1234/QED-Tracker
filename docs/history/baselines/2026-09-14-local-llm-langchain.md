@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：QED-067
+主题：2026-09-14-local-llm-langchain
+结论：Historical
+关闭日期：2026-11-01
+承接文档：服务管理中心设计（模型模式与密钥分置）、论文发现设计（LLM 顾问边界）、探索管线设计（prompt 模板与两轮审阅）
+-->
+
 # 本地 LLM 模型对接与 LangChain 编排（local-llm-langchain）
 
 状态：Historical（2026-11-01 用户裁决收尾：新链路已确认并开发完成，本任务按「被 QED-073 取代」关闭；067-1~4 已交付、067-5 由 QED-073 W-10/W-14 真实抓取件顶替；Q73-m 冲突以 QED-073 为准 ⇒ LangChain 退役动作归 QED-073 W-12；结果见[完成台账](../../trackers/completed.md)）

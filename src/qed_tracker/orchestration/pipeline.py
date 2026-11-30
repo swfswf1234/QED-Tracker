@@ -1,4 +1,7 @@
-"""Fixed LCEL domain synthesis flow for the isolated QED-067 trial."""
+"""Fixed LCEL domain synthesis flow for reviewed evidence bundles.
+
+设计关联（DesignRef）：docs/design/exploration-pipeline.md
+"""
 
 from __future__ import annotations
 
@@ -102,7 +105,7 @@ def run_courses_phase(client: Any, evidence: PackedEvidence, *, domain_info: dic
             ("system", _SYSTEM_PROMPT),
             (
                 "human",
-                "按现有 courses@v8 字段和值域输出候选课程报告。"
+                "按现有 courses@v9 字段和值域输出候选课程报告。"
                 "已确认领域 JSON:\n{domain_json}\nEVIDENCE_BUNDLE_JSON:\n{bundle_json}",
             ),
         ]

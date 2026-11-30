@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：ADR 0009
+主题：0009-closed-plan-archival
+结论：Archived
+关闭日期：2026-09-11
+承接文档：文档治理规范「归档与删除」关闭计划两态判定（规则正文唯一事实源，决定①②④已完整并入；决定③白名单同步为一次性执行记录）
+-->
+
 # ADR 0009：关闭计划默认归档 docs/history/
 
 状态：Absorbed（2026-09-21 用户确认转承接归档，[ADR 0010](../../adr/0010-absorbed-adr-archival.md)）

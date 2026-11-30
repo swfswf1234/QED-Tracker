@@ -1,19 +1,12 @@
 # 数据库实现与迁移说明（QED-Tracker 建表面实现镜像）
 
 设计状态：Accepted
-实现状态：Implemented
-最后更新：2026-11-27
-确认状态：暂定
-需求方：QED-Tracker（`qt_*` 五张私有表建表面；`qed_domain`/`qed_course` 受托物理建表面）
-关联代码：`src/qed_tracker/db/models.py`（`Base.metadata` 七张声明表的实现形状）、`src/qed_tracker/db/schema.py`（`create_all`/`ensure_schema` 建表与自愈）、`src/qed_tracker/db/knowledge_repository.py`（两套正交状态机）、`src/qed_tracker/db/selection_repository.py`、`src/qed_tracker/db/tasks_repository.py`、`src/qed_tracker/courses.py`
-关联测试：`tests/test_db_models.py`、`tests/test_schema.py`、`tests/test_schema_mysql_smoke.py`、`tests/test_knowledge_repository.py`、`tests/test_documentation.py`
-关联 ADR：[ADR 0012](../adr/0012-database-design-doc-consolidation.md)、[ADR 0006](../adr/0006-database-model-as-schema-rebuild.md)、[ADR 0001](../adr/0001-tracker-service-architecture.md)、[ADR 0035](../../../docs/adr/0035-unified-sixteen-table-database-design.md)（全库设计正本集中）
-取代：[数据库专用表设计](../history/database-private-tables.md)、[数据库共享表设计](../history/database-shared-tables.md)（历史文档，已由本文承接）
+关联文档：[根数据库设计](../../../docs/architecture/database-design.md)、[API 设计](api-contracts.md)、[服务管理设计](../design/service-management.md)
 
 > 全库 16 表列级设计正本只在根文档 `../../../docs/architecture/database-design.md`。本篇只说明
-> `qt_*` 建表面、运行约束、索引/外键现状、与根文档的同步方式；保留的列清单/DDL 是实现镜像。
-> Tracker 无迁移链；`src/qed_tracker/db/models.py` 即 schema，`Base.metadata.create_all` 与
-> `ensure_schema` 负责建表。生产 `qed` 库的 DDL 执行属人工窗口。
+> `qt_*` 建表面、运行约束、索引/外键与根文档的关系；保留的列清单/DDL 是实现镜像。
+> Tracker 的建表形状由 `src/qed_tracker/db/models.py` 声明，`Base.metadata.create_all` 与
+> `ensure_schema` 负责建表与结构核对。
 
 ## 一、范围与正本边界
 
@@ -57,21 +50,11 @@ Tracker 不引入 Alembic 或其他迁移链。`models.py` 的 `Base.metadata` �
 `create_all` 只创建缺失表，不会给已存在表补列或改列。列集/主键漂移触发的重建可能清空表内
 数据，不能把 `ensure_schema` 当作无损迁移工具。
 
-### 2.2 改列顺序与生产窗口
+### 2.2 结构变更约束
 
-已有表加列、改列或改宽度的顺序固定为：
-
-1. 在人工窗口备份目标表与相关数据。
-2. 先对磁盘表执行经确认的 `ALTER`。
-3. 再修改 `models.py`，同步本篇实现镜像与测试。
-4. 启动验证 `ensure_schema` 返回 `(created, rebuilt) == (0, 0)`。
-
-不得先提交模型、后补生产 DDL；否则下次启动可能因列集漂移重建表。`qed_domain`/`qed_course`
-还必须先完成根文档登记，再执行上述顺序。
-
-生产 `qed` 库的 DDL 放行与执行属人工窗口。自动化建面适用于开发、测试和显式验收环境；真实
-MySQL 冒烟只允许 `qed_test`。本篇不安排生产 DDL，不授权隐式执行，也不把历史库读数当作当前
-生产状态。
+列类型、宽度、可空性或索引变化不由 `ensure_schema` 自动修正；列集或主键变化会触发重建，
+并可能清空表内数据。此类变更以根文档和 ORM 声明为准，须保持模型、镜像 DDL 与目标结构一致，
+避免在结构未同步时触发自动建面。`qed_domain`/`qed_course` 的形状以根文档为准。
 
 ## 三、所有权与运行约束
 
@@ -103,12 +86,12 @@ MySQL 冒烟只允许 `qed_test`。本篇不安排生产 DDL，不授权隐式�
 - `qt_books.download_state`：`none → downloading → downloaded → verified`，并允许 `downloading → failed/none`、`failed → downloading`；下载操作要求 `status=decided`。
 - `qt_books.holding` 与下载态正交；`mark_owned` 是成品登记与持有态写入的确定性入口。
 - `qt_tasks.status`：`queued → running → succeeded/failed`；服务启动把残留 `queued`/`running` 标为 `failed`，错误为 `ORPHANED`。
-- `qt_selections.status` 是报告快照字段，不是任务状态机；当前报告形态为 `schema_version=3`，快照主体在 `payload`。
+- `qt_selections.status` 是报告快照字段，不是任务状态机；报告快照形态为 `schema_version=3`，快照主体在 `payload`。
 - `qt_books.file_path` 保存数据根相对路径；数据库保存资源事实与文件指针，PDF 字节保存在文件根。路径变化不改变内容身份。
 
-## 四、索引与外键现状
+## 四、索引与外键
 
-以下为 ORM 与实现镜像表达的当前结构，不代表生产库已完成同步；生产状态须在人工窗口核对。
+以下为 ORM 与实现镜像声明的结构。
 
 | 表 | 主键 | 二级索引 | 物理外键 |
 | --- | --- | --- | --- |
@@ -124,13 +107,12 @@ MySQL 冒烟只允许 `qed_test`。本篇不安排生产 DDL，不授权隐式�
 `qt_books.sha256` 是普通索引，不是唯一键；相同内容可被多个资源行引用。`qt_knowledge.course_id`、
 `qt_books.domain_id`、`qt_books.course_id` 与 refs 中的资源引用均为逻辑引用。
 
-> **待裁决实现偏差**：`qt_sources.book_id` 为 `VARCHAR(100)`，`qt_books.book_id` 为
-> `VARCHAR(32)`，宽度不一致。当前 ORM 与镜像 DDL 原样保留该外键声明和两列宽度，不在本篇修正，
-> 也不据此改 ORM 或数据库。由于 `ensure_schema` 不检测类型/宽度漂移，自动自愈不会消除此偏差。
+> **实现约束**：`qt_sources.book_id` 与 `qt_books.book_id` 均为 `VARCHAR(100)`，
+> 外键两列宽度一致；ORM、镜像 DDL 与结构核对使用同一宽度。
 
 ## 五、qt_* 实现镜像
 
-本节保留的列清单与 DDL 用于核对 Tracker 当前建表面。列语义以根文档为准，镜像随 `models.py`
+本节保留的列清单与 DDL 用于核对 Tracker 建表面。列语义以根文档为准，镜像随 `models.py`
 同步；应用层默认值与状态校验不写成数据库默认值或数据库枚举。
 
 ### 5.1 qt_knowledge
@@ -194,7 +176,7 @@ CREATE TABLE IF NOT EXISTS qt_knowledge (
 
 | 字段 | 类型 | 键 | 可空 | 说明 |
 | --- | --- | --- | --- | --- |
-| `book_id` | VARCHAR(32) | PK | 否 | 资源标识，服务端确定性生成。 |
+| `book_id` | VARCHAR(100) | PK | 否 | 资源标识，服务端确定性生成。 |
 | `title` | VARCHAR(256) | – | 否 | 资源名称。 |
 | `original_title` | VARCHAR(256) | – | 是 | 原题。 |
 | `part` | VARCHAR(8) | – | 否 | 卷标识；应用层默认空串。 |
@@ -222,7 +204,7 @@ CREATE TABLE IF NOT EXISTS qt_knowledge (
 
 ```sql
 CREATE TABLE IF NOT EXISTS qt_books (
-  book_id VARCHAR(32) NOT NULL COMMENT '资源标识（主键）：{课程缩写}-b{NN}，服务端生成',
+  book_id VARCHAR(100) NOT NULL COMMENT '资源标识（主键）：{课程缩写}-b{NN}，服务端生成',
   title VARCHAR(256) NOT NULL COMMENT '资源名称（真实名称，支持 zh/en）',
   original_title VARCHAR(256) COMMENT '原题（外文原版书名，支撑原版检索；无则 NULL）',
   part VARCHAR(8) NOT NULL COMMENT '卷标识：空串=单卷本；上册/下册/Vol.1~3',
@@ -272,7 +254,7 @@ CREATE TABLE IF NOT EXISTS qt_books (
 ```sql
 CREATE TABLE IF NOT EXISTS qt_sources (
   source_id VARCHAR(100) NOT NULL COMMENT '渠道标识（主键）：src_<md5>',
-  book_id VARCHAR(100) NOT NULL COMMENT '所属资源（待裁决宽度偏差）',
+  book_id VARCHAR(100) NOT NULL COMMENT '所属资源（宽度见第四章实现约束）',
   channel VARCHAR(24) NOT NULL COMMENT '渠道（manual/internet_archive/open_library/google_books/libgen_li/arxiv）',
   provider_id VARCHAR(200) NOT NULL COMMENT '提供方标识',
   page_url VARCHAR(1000) NOT NULL COMMENT '页面地址',
@@ -289,8 +271,7 @@ CREATE TABLE IF NOT EXISTS qt_sources (
 ```
 
 `models.py::QtSource.ok` 是 SQLAlchemy `Boolean`，MySQL 镜像 DDL 使用 `TINYINT(1)`。
-`book_id` 的 `VARCHAR(100)` 与 `qt_books.book_id` 的 `VARCHAR(32)` 不一致，按第四章保留为
-待裁决实现偏差。
+`book_id` 的 `VARCHAR(100)` 与 `qt_books.book_id` 的 `VARCHAR(100)` 等宽。
 
 ### 5.4 qt_tasks
 
@@ -303,7 +284,7 @@ CREATE TABLE IF NOT EXISTS qt_tasks (
   status VARCHAR(24) NOT NULL COMMENT '状态（queued/running/succeeded/failed）',
   params JSON NOT NULL COMMENT '任务参数',
   progress INT NOT NULL COMMENT '进度（0-100）',
-  message TEXT NOT NULL COMMENT '当前状态消息',
+  message TEXT NOT NULL COMMENT '状态消息',
   result JSON COMMENT '成功结果',
   error TEXT NOT NULL COMMENT '失败错误信息',
   created_at DATETIME NOT NULL COMMENT '创建时间',
@@ -399,30 +380,11 @@ CREATE TABLE IF NOT EXISTS qed_course (
 ```
 
 两张表均无数据库 `server_default`，默认值由 Tracker 应用层提供。宽度、可空性或索引变化不会被
-`ensure_schema` 自动识别，必须按第二章人工改列；列集或主键变化会触发重建，须先备份。
+`ensure_schema` 自动识别；列集或主键变化会触发重建，结构约束见第二章。
 
-## 七、与根文档同步
+## 七、与根文档的关系
 
-1. **全库设计变化**：先改根文档 `../../../docs/architecture/database-design.md`，再同步 Tracker
-   的 ORM、本篇实现镜像与测试；跨服务契约同时核对
-   `../../../docs/architecture/api-contracts.md`。
-2. **`qt_*` 私有表变化**：根文档登记全库列级设计，Tracker 同轮更新 `models.py`、镜像 DDL、
-   仓储/状态机与测试；已有生产表按人工窗口先备份、先 ALTER、后改模型。
-3. **`qed_domain`/`qed_course` 变化**：根文档先定形状并通知消费方，Tracker 再随 ORM 与
-   `ensure_schema` 落地，完成后回执根文档；受托建表不转移结构所有权。
-4. **`qed_llm_calls` 变化**：跟随根文档与根服务实现；Tracker 只维护缺失建表与缺列追加，不得
-   DROP 重建审计历史。
-5. **生产放行**：所有生产 `qed` DDL 由人工窗口备份、执行并验证；开发/测试通过不等于生产已同步。
-
-## 八、验证
-
-| 验证面 | 测试 | 覆盖 |
-| --- | --- | --- |
-| ORM 形状 | `tests/test_db_models.py` | 七张声明表的列集、类型、枚举与应用层默认值。 |
-| 建表自愈 | `tests/test_schema.py` | 缺表补建、列集/主键漂移重建、幂等、未声明表不碰、`qed_llm_calls` 缺列追加且不 DROP。 |
-| 状态机与仓储 | `tests/test_knowledge_repository.py` | 教程两态、资源选用/下载状态、持有登记与非法迁移。 |
-| 真实 MySQL | `tests/test_schema_mysql_smoke.py` | 默认跳过；仅 `qed_test` 执行建表与幂等冒烟。 |
-| 文档治理 | `tests/test_documentation.py` | 元数据、链接、代码/测试引用与实现镜像入口。 |
-
-验证顺序为 ORM/仓储单元测试 → SQLite schema 自愈 → 显式 `qed_test` MySQL 冒烟 → 服务启动路径
-核对。生产库验证只在人工窗口进行，不以测试库结果替代生产回执。
+- 全库 16 表的列级设计以根仓库 [数据库设计](../../../docs/architecture/database-design.md) 为正本；跨服务契约以根仓库 [API 契约](../../../docs/architecture/api-contracts.md) 为准。
+- 本篇列清单与 DDL 只镜像 Tracker ORM 的受托建表形状，不替代根文档的列级语义、约束或其他服务表设计。
+- `qt_*` 私有表由 Tracker 维护；`qed_domain`/`qed_course` 由 QED-Engine 所有，Tracker 只受托建表并维护行数据；`qed_llm_calls` 的建表与既有审计列由根侧维护，Tracker 只通过追加迁移补充缺失列，不重建或删除既有审计行。
+- 服务端口与跨服务边界见 [根服务总体架构](../../../docs/architecture/four-service-architecture.md) 与 [根 API 契约](../../../docs/architecture/api-contracts.md)。

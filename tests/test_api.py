@@ -173,6 +173,29 @@ def test_task_records_are_persisted(tmp_path):
         assert data["task_id"] == task_id
 
 
+def test_task_response_shape_and_terminal_status_semantics(tmp_path):
+    """任务响应字段稳定；失败必须保留错误且不伪装成功结果。"""
+    def fail_handler(params, progress):
+        progress(20, "working")
+        raise RuntimeError("boom")
+
+    with make_client(tmp_path, handlers={"fail": fail_handler}) as client:
+        submitted = client.post("/api/v1/tasks/fail", json={"value": 1})
+        assert submitted.status_code == 202
+        assert set(submitted.json()) == {"task_id"}
+        data = _wait_finished(client, submitted.json()["task_id"])
+        assert set(data) == {"task_id", "type", "status", "progress", "message", "created_at",
+                             "updated_at", "params", "result", "error"}
+        assert data["type"] == "fail" and data["params"] == {"value": 1}
+        assert data["status"] == "failed"
+        assert data["result"] is None and "RuntimeError: boom" in data["error"]
+        assert 0 <= data["progress"] <= 100
+        missing = client.get("/api/v1/tasks/not-found")
+        assert missing.status_code == 404
+        assert set(missing.json()) == {"detail"}
+        assert missing.json() == {"detail": "任务不存在"}
+
+
 def test_concurrency_is_capped_at_two(tmp_path):
     def slow_handler(params, progress):
         progress(10, "started")

@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：ARCH-032
+主题：2026-09-24-storage-json-island-retirement-request
+结论：Historical
+关闭日期：2026-09-26
+承接文档：根仓库 docs/standards/storage-conventions.md（顶层白名单登记制、元数据 JSON 岛禁止）、docs/design/dat
+-->
+
 # 存储链路治理请求包（根仓库 ARCH-032 / ADR 0018 承接讨论稿）
 
 状态：Historical（2026-09-26 承接完毕，随 QED-071 关闭归档）

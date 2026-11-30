@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：—
+主题：three-table-schema
+结论：Superseded
+关闭日期：2026-08-16
+承接文档：—
+-->
+
 # 三表模型数据库设计：qt_selections / qt_downloads / qt_sources
 
 设计状态：Superseded

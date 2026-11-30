@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：—
+主题：2026-08-tutorial-naming
+结论：Historical
+关闭日期：2026-09-07
+承接文档：—
+-->
+
 # 教程命名规范设计（tutorial-naming）
 
 归档状态：已归档（2026-09-07 自 docs/design/ 移入 history/baselines/）

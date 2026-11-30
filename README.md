@@ -1,8 +1,8 @@
 # QED-Tracker
 
-QED-Tracker 是一个本地优先的 PDF 获取组件，聚焦教材、习题集和 arXiv 论文。它负责发现、下载、PDF 校验、SHA-256 去重和本地资源清单，也能通过模型链路（默认本地，API 备用）根据研究目标规划 arXiv 检索并生成可审阅的论文推荐；需要进一步处理时，再将 PDF 显式交付给相邻项目 Axiom-Flow。
+QED-Tracker 是一个本地优先的 PDF 获取与整理组件，聚焦教材、习题集和 arXiv 论文。它负责发现、下载、PDF 校验、SHA-256 去重和本地资源登记，也能通过模型链路（默认本地，API 备用）根据研究目标规划 arXiv 检索并生成可审阅的论文推荐；需要进一步处理时，再将 PDF 显式交付给相邻项目 Axiom-Flow。
 
-项目以 8901 HTTP 服务（`/api/v1`）运行，写操作（下载、评估、推荐）经后台任务执行并以任务状态轮询暴露；资源事实以单资源 JSON 存于数据根，MySQL 五层登记索引（`qed_domain`/`qed_course` 共享 + `qt_knowledge`/`qt_books`/`qt_sources` 私有）为查询/展示索引（无密码时降级运行）。包内冻结的 `math-qe` 目录保存 13 门课程的教材与习题集目标，但下载能力不依赖该目录。
+项目以 8901 HTTP 服务（`/api/v1`）运行，长操作（下载、评估、推荐）经后台任务执行并以任务状态轮询暴露，查询与轻量状态同步直接执行；资源事实、内容身份、任务与选择报告以 MySQL 为正本（`qed_domain`/`qed_course` 共享 + `qt_knowledge`/`qt_books`/`qt_sources`/`qt_tasks`/`qt_selections` 私有），PDF 文件按共享数据根布局保存。未配置数据库密码时服务可启动，依赖数据库的能力按接口契约降级。包内冻结的 `math-qe` 目录保存 13 门课程的教材与习题集目标，但下载能力不依赖该目录。
 
 ## 安装
 
@@ -15,16 +15,16 @@ qed-tracker --help
 ```
 
 配置读取优先级：真实环境变量 → 本仓库 `.env`（`QED_API_SELECT=local` 默认、`API_KEY`、
-`QED_LLM_GATEWAY_URL`、`QED_MODEL`、`QED_DB_*`、`QED_TRACKER_PORT`）→ 根仓库 `.env`（兜底）→
-内置最小默认值。密钥为唯一变量 `API_KEY`（QED-038：逐厂商 key 别名已取消，无回退）；模型调用
+`QED_LLM_GATEWAY_URL`、`QED_MODEL`、`QED_DB_*`、`QED_TRACKER_PORT`、`QED_TRACKER_URL`）→
+根仓库 `.env`（兜底）→ 内置最小默认值。密钥为唯一变量 `API_KEY`（QED-038：逐厂商 key 别名已取消，无回退）；模型调用
 按模式切换：`local`（直连 dashscope qwen）或 `qed-engine`（经 8900 网关 `/llm/text`）；本项目部署的
-`.env` 默认 `qed-engine`（QED-074 DL-1）。本地 TOML 与
-`QED_TRACKER_*` 环境变量已退役。
+`.env` 默认 `qed-engine`（QED-074 DL-1）。本地 TOML 与旧业务配置前缀已退役；`QED_TRACKER_PORT`
+与 `QED_TRACKER_URL` 仍保留为服务监听地址和 CLI 访问地址。
 
 ## 快速使用
 
 ```powershell
-# 启动 8901 API 服务（后台任务 + MySQL 登记索引；写操作经任务轮询）
+# 启动 8901 API 服务（后台任务 + MySQL 事实登记；长操作经任务轮询）
 qed-tracker serve
 
 # 或使用仓库生命周期脚本（start/stop/restart/status，8900 控制中心黑盒调用）
@@ -97,19 +97,20 @@ MySQL（`qt_tasks`/`qt_selections`）。本地 PDF 转正走 `books import <book
 自动取书先写入中间态，通过机器验收（PDF 结构/页数/大小硬门槛）后才原子落盘 `raw/`
 并经 `mark_owned` 登记（同一提交写内容身份三列）。
 
-内置教材来源为 Internet Archive、Open Library、Google Books 与 libgen_li（libgen_li 仅发现与
-提供人工下载方案，不自动写文件）；不依赖旧配置。
+内置教材来源为 Internet Archive、Open Library 与 libgen_li（libgen_li 仅发现与
+提供人工下载方案，不自动写文件）；Google Books 仅保留显式适配器入口，不在默认渠道集中。
+不依赖旧配置。
 
 ## 与 Axiom-Flow 的边界
 
-QED-Tracker 只负责取得并登记原始 PDF。Axiom-Flow 负责不可变导入、OCR/解析、质量审阅和知识发布。两者通过 Axiom-Flow HTTP API 交接，不共享 Python 包、数据库或数据目录。
+QED-Tracker 只负责取得并登记原始 PDF。Axiom-Flow 负责不可变导入、OCR/解析、质量审阅和知识发布。两者通过 Axiom-Flow HTTP API 交接，不共享 Python 包与私有表；文件交接经服务完成，目录职责按根仓库 dataset 契约分隔。
 
 论文推荐只使用 arXiv 元数据与摘要。模型输出是可变的相关性初筛，不代表客观论文质量；推荐证据保存在独立选择报告中，不写入资源事实。
 
 ## 文档
 
 - [文档索引](docs/index.md)
-- [系统架构](docs/architecture/system-overview.md)
+- [系统架构](docs/architecture/overview.md)
 - [操作指南](docs/guides/operations.md)
 - [开发指南](docs/guides/development.md)
 - [后续规划](docs/trackers/roadmap.md)

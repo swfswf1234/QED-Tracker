@@ -2,6 +2,12 @@
 
 from __future__ import annotations
 
+import ast
+import io
+import re
+import tokenize
+from pathlib import Path
+
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -184,6 +190,27 @@ def test_qt_sources_foreign_key_to_books() -> None:
     assert fk.column.table.name == "qt_books"
 
 
+def test_qt_books_book_id_width_matches_source_foreign_key() -> None:
+    parent = QtBook.__table__.c.book_id
+    child = QtSource.__table__.c.book_id
+    assert parent.type.length == child.type.length == 100
+
+
+def test_qt_books_accepts_100_character_book_id(session) -> None:
+    now = __import__("qed_tracker.db.engine", fromlist=["utc_now"]).utc_now()
+    book_id = "math-" + "b" * 95
+    assert len(book_id) == 100
+    session.add(QtBook(book_id=book_id, title="长标识资源", language="zh",
+                       domain_id="math", created_at=now, updated_at=now))
+    session.add(QtSource(source_id="src-long-book", book_id=book_id, channel="manual",
+                         attempted_at=now))
+    session.commit()
+    session.expire_all()
+    assert session.get(QtBook, book_id).book_id == book_id
+    assert session.get(QtSource, "src-long-book").book_id == book_id
+
+
+
 def test_qt_books_download_state_and_meta_columns(session) -> None:
     """QED-076 裁决 3/5：status 拆出 download_state（默认 none）+ 扩展槽 meta + domain_id 定档 64。"""
     table = QtBook.__table__
@@ -208,6 +235,59 @@ def test_qt_books_download_state_and_meta_columns(session) -> None:
     assert row.meta is None
     payload = row.to_dict()
     assert payload["download_state"] == "none" and "meta" in payload
+
+
+def test_mysql_smoke_column_sets_match_orm_metadata() -> None:
+    """真实 MySQL 冒烟的期望列集合必须与 ORM 同步，且不依赖数据库执行。"""
+    source = Path(__file__).with_name("test_schema_mysql_smoke.py").read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    expected = {
+        node.targets[0].id: ast.literal_eval(node.value)
+        for node in tree.body
+        if isinstance(node, ast.Assign)
+        and isinstance(node.targets[0], ast.Name)
+        and node.targets[0].id.endswith("_COLUMNS")
+    }
+    models = {
+        "DOMAIN_COLUMNS": QedDomain,
+        "COURSE_COLUMNS": QedCourse,
+        "KNOWLEDGE_COLUMNS": __import__("qed_tracker.db.models", fromlist=["QtKnowledge"]).QtKnowledge,
+        "BOOK_COLUMNS": QtBook,
+        "SOURCE_COLUMNS": QtSource,
+        "TASK_COLUMNS": __import__("qed_tracker.db.models", fromlist=["QtTask"]).QtTask,
+        "SELECTION_COLUMNS": __import__("qed_tracker.db.models", fromlist=["QtSelection"]).QtSelection,
+    }
+    assert set(expected) == set(models)
+    for name, model in models.items():
+        assert expected[name] == {column.name for column in model.__table__.columns}, name
+
+
+def test_model_comments_are_structural_not_task_narrative() -> None:
+    """ORM 注释只描述稳定结构，不携带任务号、轮次或决策沿革。"""
+    source = Path(__file__).parents[1] / "src/qed_tracker/db/models.py"
+    comments = "\n".join(
+        token.string
+        for token in tokenize.generate_tokens(io.StringIO(source.read_text(encoding="utf-8")).readline)
+        if token.type == tokenize.COMMENT
+    )
+    tree = ast.parse(source.read_text(encoding="utf-8"))
+    docstrings = "\n".join(
+        ast.get_docstring(node) or ""
+        for node in ast.walk(tree)
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef))
+    )
+    column_comments = "\n".join(
+        keyword.value.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        for keyword in node.keywords
+        if keyword.arg == "comment" and isinstance(keyword.value, ast.Constant)
+        and isinstance(keyword.value.value, str)
+    )
+    narrative = re.compile(r"(?:QED-\d+|REQ-\d+|ADR\s+\d+|\bD\d+\b|[BD]\s*轮)")
+    assert not narrative.search(comments), narrative.search(comments)
+    assert not narrative.search(docstrings), narrative.search(docstrings)
+    assert not narrative.search(column_comments), narrative.search(column_comments)
 
 
 # qed_course 重构断言（2026-08-27：note→description + track + exploration_stage）

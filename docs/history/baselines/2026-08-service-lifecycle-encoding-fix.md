@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：QED-035
+主题：2026-08-service-lifecycle-encoding-fix
+结论：Historical
+关闭日期：2026-09-07
+承接文档：—
+-->
+
 # 生命周期脚本 `_pid_is_alive` 编码修复（QED-035）
 
 - 需求方：QED-Engine（根仓库 REQ-040）
